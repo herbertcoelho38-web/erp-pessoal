@@ -564,7 +564,7 @@ var ErpParser = (function () {
 #sbLogin input{padding:10px 12px;font-size:15px}
 #sbLogin .lk{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 </style>
-<script>window.__VER="20261125104300";</script>
+<script>window.__VER="20261128110912";</script>
 <script>
 /* ---- ERP de Pessoas · camada Supabase (login e banco) ---- */
 (function(){
@@ -655,7 +655,7 @@ async function boot(){
   sb.auth.onAuthStateChange(function(ev){if(ev==='PASSWORD_RECOVERY')loginUI('nova')});
   if(!s){if(document.body)loginUI('entrar');else document.addEventListener('DOMContentLoaded',function(){loginUI('entrar')});return}
   var u=s.user,em=(u.email||'').toLowerCase();
-  var user={me:async function(){return {id:u.id,email:em,name:(u.user_metadata&&u.user_metadata.nome)||em.split('@')[0],isOwner:em===OWNER,canEdit:true}},can:async function(){return true}};
+  var user={me:async function(){return {id:u.id,email:em,name:(u.user_metadata&&u.user_metadata.nome)||(em===OWNER?'Herbert Coelho':em.split('@')[0]),isOwner:em===OWNER,canEdit:true}},can:async function(){return true}};
   window.claude={use:async function(n){return n==='db'?db:n==='user'?user:n==='downloads'?downloads:null}};
   window.__sbSair=async function(){await sb.auth.signOut();location.reload()};
   window.__sbTrocar=function(){loginUI('nova')};
