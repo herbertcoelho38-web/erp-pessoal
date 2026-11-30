@@ -1186,9 +1186,10 @@ function formMov(es){var v=S.ui.mv||(S.ui.mv={tipo:'SAIDA',data:todayISO()});
     '<label class="full">Observação<input type="text" name="obs" value="'+esc(v.obs||'')+'"></label></div>'+
     '<div class="mfoot" style="margin-top:12px"><button type="submit" class="btn red">Registrar lançamento</button></div></form>';
   return h}
+function nextCod(cat){var p=cat==='UNIFORME'?'UNI':'MAT',mx=0;Object.keys(S.items||{}).forEach(function(k){var c=String(S.items[k].cod||''),m=c.match(new RegExp('^'+p+'-(\\d+)$'));if(m&&+m[1]>mx)mx=+m[1]});return p+'-'+String(mx+1).padStart(4,'0')}
 function formItens(es){var e=S.ui.it||{};
   var h='<form id="fItem" class="card hl" autocomplete="off"><header><div><h2>'+(e.id?'Editar item':'Cadastrar item')+'</h2><p>Materiais e uniformes controlados pelo almoxarifado.</p></div>'+(e.id?'<div class="tools"><button type="button" class="btn sm" data-act="itNovo">Novo item</button></div>':'')+'</header><div class="form f4">'+
-    '<label>Código<input type="text" name="cod" value="'+esc(e.cod||'')+'" required></label><label style="grid-column:span 2">Descrição<input type="text" name="desc" value="'+esc(e.desc||'')+'" required></label>'+
+    '<label>Código <small class="note">'+(e.id?'':'automático')+'</small><input type="text" name="cod" value="'+esc(e.id?(e.cod||''):nextCod(e.cat||'MATERIAL'))+'" readonly tabindex="-1" style="opacity:.85;cursor:default"></label><label style="grid-column:span 2">Descrição<input type="text" name="desc" value="'+esc(e.desc||'')+'" required></label>'+
     '<label>Categoria<select name="cat"><option value="MATERIAL"'+(e.cat!=='UNIFORME'?' selected':'')+'>Material</option><option value="UNIFORME"'+(e.cat==='UNIFORME'?' selected':'')+'>Uniforme</option></select></label>'+
     '<label>Tamanho (uniformes)<input type="text" name="tam" value="'+esc(e.tam||'')+'" placeholder="P, M, G, 42…"></label><label>Unidade<input type="text" name="un" value="'+esc(e.un||'UN')+'"></label><label>Estoque mínimo<input type="number" name="min" min="0" value="'+esc(e.min==null?'':e.min)+'"></label>'+
     '<label>Situação<select name="ativo"><option value="1"'+(e.ativo!==false?' selected':'')+'>Ativo</option><option value="0"'+(e.ativo===false?' selected':'')+'>Inativo</option></select></label></div>'+
@@ -1336,7 +1337,7 @@ async function saveMov(f){var v=formVals(f),q=+v.qtd;if(!v.item){toast('Escolha 
   if(v.tipo==='AJUSTE'&&it&&it.saldo+q<0){toast('O ajuste deixaria o saldo negativo.');return}
   var doc={tipo:v.tipo,item:v.item,qtd:q,data:v.data,b:v.b||'',colab:txt(v.colab).toUpperCase(),doc:txt(v.doc),resp:txt(v.resp).toUpperCase(),obs:txt(v.obs),por:(S.me&&S.me.id)||'',porNome:myName(),em:new Date().toISOString()};
   try{await put('estmov/'+uid(),doc);audLog('Estoque · '+MOV_T[v.tipo][0],(it?it.desc:'')+' · '+q+(v.b?' · '+v.b:'')+(doc.colab?' · '+doc.colab:''),v.b);S.ui.mv={tipo:v.tipo,data:v.data,b:v.b};toast('Lançamento registrado','ok')}catch(e){toast(errMsg(e))}}
-async function saveItem(f){var v=formVals(f),e=S.ui.it||{},id=e.id||uid();
+async function saveItem(f){var v=formVals(f),e=S.ui.it||{},id=e.id||uid();if(!e.id)v.cod=nextCod(v.cat);else v.cod=e.cod||v.cod;
   var dup=Object.keys(S.items).some(function(k){return k!==id&&key(S.items[k].cod)===key(v.cod)&&key(S.items[k].tam)===key(v.tam)});if(dup){toast('Já existe um item com esse código e tamanho.');return}
   var doc={cod:txt(v.cod).toUpperCase(),desc:txt(v.desc).toUpperCase(),cat:v.cat,tam:txt(v.tam).toUpperCase(),un:txt(v.un).toUpperCase()||'UN',min:+v.min||0,ativo:v.ativo!=='0',em:new Date().toISOString(),porNome:myName()};
   try{await put('estitens/'+id,doc);audLog(e.id?'Estoque · item alterado':'Estoque · item cadastrado',doc.cod+' · '+doc.desc);S.ui.it=null;toast('Item salvo','ok')}catch(x){toast(errMsg(x))}}
@@ -1569,6 +1570,7 @@ async function act(a,d,t){
   if(a==='uCancel'){S.ui.ucfg=null;render();return}
   if(a==='uReq'){var r=S.reqs[d.id];S.ui.ucfg={perfil:'gestor',bases:[],email:r.email||'',id:r.id,nome:''};render();window.scrollTo(0,0);return}
   if(a==='uDel'){var us=(S.acc.users||[]).slice(),x=us[+d.id];confirmBox('Remover o acesso de '+(x&&x.nome)+'?',async function(){us.splice(+d.id,1);try{await put('acessos/lista',{users:us});audLog('Usuário removido',x.nome+' · '+(PERFIS[x.perfil]||x.perfil));toast('Usuário removido','ok')}catch(e){toast(errMsg(e))}});return}}
+document.addEventListener('change',function(e){var t=e.target;if(t&&t.name==='cat'&&t.form&&t.form.id==='fItem'&&!(S.ui.it&&S.ui.it.id)){var c=t.form.querySelector('[name=cod]');if(c)c.value=nextCod(t.value)}});
 document.addEventListener('submit',function(e){var f=e.target;if(!f.id||f.id==='codeForm')return;e.preventDefault();
   if(f.id==='fMov')saveMov(f);else if(f.id==='fItem')saveItem(f);else if(f.id==='fComb')saveComb(f);else if(f.id==='fColab')saveColab(f);else if(f.id==='fUser')saveUser(f)});
 async function saveUser(f){var v=formVals(f),us=((S.acc&&S.acc.users)||[]).slice(),e=S.ui.ucfg||{};
