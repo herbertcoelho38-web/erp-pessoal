@@ -572,7 +572,7 @@ var ErpParser = (function () {
 #sbLogin input{padding:10px 12px;font-size:15px}
 #sbLogin .lk{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 </style>
-<script>window.__VER="20261130104306";</script>
+<script>window.__VER="20261130140028";</script>
 <script>
 /* ---- ERP de Pessoas · camada Supabase (login e banco) ---- */
 (function(){
@@ -1516,6 +1516,7 @@ function vUsuarios(){
     '<label>E-mail<input type="email" id="uemail" value="'+esc(cfg.email)+'" placeholder="nome@empresa.com"></label>'+
     '<label class="full">Perfil<div class="seg2" id="uperf">'+Object.keys(PERFIS).map(function(p){return '<button type="button" data-p="'+p+'" class="'+(cfg.perfil===p?'on':'')+'">'+PERFIS[p]+'</button>'}).join('')+'</div></label>'+
     (cfg.perfil==='master'?'<p class="full note">O perfil Master acessa todas as bases.</p>':'<div class="full"><span class="lbl">Bases vinculadas</span><div class="bgrid" id="ubases" style="margin-top:6px">'+(cfg.perfil==='editor'?'<label><input type="checkbox" value="*"'+(cfg.bases.indexOf('*')>=0?' checked':'')+'> <b>Todas as bases</b></label>':'')+bases.map(function(b){return '<label><input type="checkbox" value="'+esc(b)+'"'+(cfg.bases.indexOf(b)>=0?' checked':'')+(cfg.bases.indexOf('*')>=0?' disabled':'')+'> '+esc(b)+'</label>'}).join('')+'</div></div>')+
+    (cfg.perfil==='gestor'?'<label class="full" style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="uitens"'+(cfg.itens?' checked':'')+'> Pode cadastrar itens no estoque (módulo Operacional)</label>':'')+
     '<div class="full" id="uerr"></div><div class="full mfoot">'+(cfg.idx>=0?'<button type="button" class="btn" id="ucancel">Cancelar edição</button>':'')+'<button type="submit" class="btn red"'+(S.platAdmin?'':' disabled')+'>'+(cfg.idx>=0?'Salvar alterações':'Criar usuário')+'</button></div></form></section>';
   var reqs=Object.keys(S.reqs||{}).map(function(k){return S.reqs[k]}).filter(function(r){return r&&r.id&&!users.some(function(u){return u.id===r.id})});
   if(reqs.length)h+=card('Pedidos de acesso',reqs.length+' pendente(s) · aprovar abre o cadastro já com a pessoa selecionada','<div class="tbx"><table><thead><tr><th>Pessoa</th><th>E-mail</th><th>Pedido em</th><th></th></tr></thead><tbody>'+reqs.map(function(r){return '<tr><td data-rid="'+esc(r.id)+'">Pessoa sem nome visível</td><td>'+esc(r.email||'—')+'</td><td>'+new Date(r.em).toLocaleString('pt-BR')+'</td><td><div class="tools"><button type="button" class="btn sm red" data-rok="'+esc(r.id)+'">Aprovar</button><button type="button" class="btn sm ghost" data-rno="'+esc(r.id)+'"'+(S.platAdmin?'':' disabled')+'>Recusar</button></div></td></tr>'}).join('')+'</tbody></table></div>');
@@ -1534,12 +1535,13 @@ function wireUsers(){
   $('#uperf').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;sync();cfg.perfil=b.dataset.p;if(cfg.perfil!=='editor')cfg.bases=cfg.bases.filter(function(x){return x!=='*'});render()});
   var ub=$('#ubases');if(ub)ub.addEventListener('change',function(e){sync();var v=e.target.value;if(e.target.checked){if(cfg.bases.indexOf(v)<0)cfg.bases.push(v)}else cfg.bases=cfg.bases.filter(function(x){return x!==v});if(v==='*')render()});
   if($('#ucancel'))$('#ucancel').onclick=function(){S.ui.ucfg=null;render()};
+  if($('#uitens'))$('#uitens').addEventListener('change',function(){cfg.itens=this.checked});
   $('#uform').addEventListener('submit',async function(e){e.preventDefault();sync();var err=$('#uerr');
     var users=((S.acc&&S.acc.users)||[]).slice(),em=cfg.email.toLowerCase();
     var msg=!cfg.id&&!em?'Escolha a pessoa na busca ou informe o e-mail.':em&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)?'E-mail inválido.':cfg.perfil!=='master'&&!cfg.bases.length?'Vincule ao menos uma base.':
       users.some(function(u,i){return i!==cfg.idx&&((cfg.id&&u.id===cfg.id)||(em&&u.email===em))})?'Este usuário já está cadastrado.':'';
     if(msg){err.innerHTML='<div class="err">'+esc(msg)+'</div>';return}
-    var rec={codigo:cfg.idx>=0&&users[cfg.idx].codigo?users[cfg.idx].codigo:genCode(),id:cfg.id||null,email:em||null,nome:cfg.nome.trim(),perfil:cfg.perfil,bases:cfg.perfil==='master'?['*']:(cfg.bases.indexOf('*')>=0?['*']:cfg.bases.slice()),criadoEm:cfg.idx>=0?users[cfg.idx].criadoEm:new Date().toISOString(),atualizadoEm:new Date().toISOString(),por:S.me&&S.me.id||null};
+    var rec={codigo:cfg.idx>=0&&users[cfg.idx].codigo?users[cfg.idx].codigo:genCode(),id:cfg.id||null,email:em||null,nome:cfg.nome.trim(),perfil:cfg.perfil,bases:cfg.perfil==='master'?['*']:(cfg.bases.indexOf('*')>=0?['*']:cfg.bases.slice()),criadoEm:cfg.idx>=0?users[cfg.idx].criadoEm:new Date().toISOString(),atualizadoEm:new Date().toISOString(),por:S.me&&S.me.id||null};if(cfg.perfil==='gestor'&&cfg.itens)rec.itens=true;
     if(cfg.idx>=0)users[cfg.idx]=rec;else users.push(rec);
     try{await saveUsers(users);if(rec.id&&S.reqs&&S.reqs[rec.id]){try{await S.db.doc('solicitacoes/'+rec.id).delete()}catch(z){}}S.ui.ucfg=null;toast(cfg.idx>=0?'Usuário atualizado':'Usuário criado','ok');render()}catch(x){err.innerHTML='<div class="err">Não foi possível salvar. Somente Editores do ERP na plataforma podem gerenciar usuários.</div>'}});
   // nomes atuais dos usuários com id
@@ -1579,7 +1581,7 @@ $('#view').addEventListener('click',function(e){
   if(b.closest('#medT')){S.ui.medT=b.dataset.t;S.ui.medPage=0;render();return}
   if(b.closest('#blN')){S.ui.blN=+b.dataset.n;render();return}
   if(b.closest('#fw')){S.ui.fw=+b.dataset.n;render();return}
-  if(b.dataset.uedit!=null){var u=S.acc.users[+b.dataset.uedit];S.ui.ucfg={idx:+b.dataset.uedit,perfil:u.perfil,bases:(u.bases||[]).slice(),nome:u.nome||'',email:u.email||'',id:u.id||null,pick:u.id?(u.nome||'Pessoa selecionada'):''};render();window.scrollTo(0,0);return}
+  if(b.dataset.uedit!=null){var u=S.acc.users[+b.dataset.uedit];S.ui.ucfg={idx:+b.dataset.uedit,perfil:u.perfil,itens:!!u.itens,bases:(u.bases||[]).slice(),nome:u.nome||'',email:u.email||'',id:u.id||null,pick:u.id?(u.nome||'Pessoa selecionada'):''};render();window.scrollTo(0,0);return}
   if(b.dataset.usenha!=null){if(window.__sbSenhaDlg)window.__sbSenhaDlg(S.acc.users[+b.dataset.usenha]);return}
   if(b.dataset.ucopy){var c=b.dataset.ucopy;try{navigator.clipboard.writeText(c).then(function(){toast('Código copiado','ok')},function(){toast('Código: '+c,'ok')})}catch(x){toast('Código: '+c,'ok')}return}
   if(b.dataset.ugen!=null){var gi=+b.dataset.ugen,gl=S.acc.users.slice();gl[gi]=Object.assign({},gl[gi],{codigo:genCode()});saveUsers(gl).then(function(){toast('Código gerado','ok')},function(){toast('Não foi possível salvar.')});return}
