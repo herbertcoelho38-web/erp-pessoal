@@ -285,6 +285,14 @@ button.st:hover{outline:1px solid var(--red-line)}
 .pgrid .ms{border-left:2px solid var(--red-line)}
 .cd.na{background:repeating-linear-gradient(135deg,#151515 0 4px,#1d1d1c 4px 8px)}
 
+.modsw{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.modsw button{display:flex;flex-direction:column;gap:3px;text-align:left;border:1px solid var(--line);background:var(--panel);border-radius:var(--r);padding:12px 16px;color:var(--ink)}
+.modsw button b{font-family:var(--f-display);font-size:18px;font-weight:600}
+.modsw button span{font-size:12.5px;color:var(--muted)}
+.modsw button.on{background:linear-gradient(100deg,var(--red-hi),var(--red-deep));border-color:var(--red);color:#fff}
+.modsw button.on span{color:#fff;opacity:.85}
+.modsw button:hover:not(.on){border-color:var(--red-line)}
+@media (max-width:600px){.modsw{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head><body>
 <div class="page">
@@ -305,6 +313,7 @@ button.st:hover{outline:1px solid var(--red-line)}
       <div class="sec">
         <div class="role ro" id="role"><strong><i></i><span>Verificando perfil…</span></strong><span id="roleSub"></span></div>
         <button type="button" class="btn red block" id="btnImport" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 21V9m0 0-4 4m4-4 4 4M4 3h16"/></svg>Importar planilha</button>
+        <button type="button" class="btn red block" id="btnOpImp" hidden>Importar backup operacional</button>
         <button type="button" class="btn ghost block" id="btnBkp" hidden>Backup completo (arquivo)</button>
         <button type="button" class="btn ghost block" id="btnRest" hidden>Restaurar backup</button>
       </div>
@@ -564,7 +573,7 @@ var ErpParser = (function () {
 #sbLogin input{padding:10px 12px;font-size:15px}
 #sbLogin .lk{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 </style>
-<script>window.__VER="20261128111518";</script>
+<script>window.__VER="20261130075629";</script>
 <script>
 /* ---- ERP de Pessoas · camada Supabase (login e banco) ---- */
 (function(){
@@ -704,11 +713,12 @@ function addCnt(t,s){for(var k in s)t[k]=(t[k]||0)+s[k];return t}
 
 /* ---------- estado ---------- */
 var S={db:null,user:null,dl:null,me:null,owner:false,platAdmin:false,canWrite:null,
-  docs:{},info:null,vagas:{},vcfg:null,fer:{},acc:null,lanc:{},transf:{},colab:{},ld:{base:false,acc:false,lanc:false},failed:null,
+  docs:{},info:null,vagas:{},vcfg:null,fer:{},opd:{},O:null,mod:(function(){try{var h=location.hash.slice(1);if(h.indexOf('op-')===0)return 'op';return localStorage.getItem('erp_mod')==='op'?'op':'pes'}catch(e){return 'pes'}})(),acc:null,lanc:{},transf:{},colab:{},ld:{base:false,acc:false,lanc:false},failed:null,
   role:null,D:null,f:newF(),view:'painel',dq:'',
   ui:{pm:null,pmode:'grade',pdia:null,cpage:0,csort:{k:'n',d:1},bl:{ativos:true},fw:90,fall:false,medT:'',medPage:0,bhq:'',ucfg:null,blN:30}};
 function newF(){return {q:'',colab:null,meses:new Set(),bases:new Set(),sit:'',deps:new Set(),de:'',ate:''}}
-var VIEWS=[['painel','Painel'],['presenca','Presença'],['batidas','Batidas de ponto'],['colaboradores','Colaboradores'],['vagas','Vagas'],['turnover','Turnover'],['banco-horas','Banco de horas'],['medidas','Medidas disciplinares'],['black-list','Black list'],['ferias','Férias'],['auditoria','Auditoria'],['usuarios','Usuários']];
+var VIEWS=[['painel','Painel'],['presenca','Presença'],['batidas','Batidas de ponto'],['colaboradores','Colaboradores'],['vagas','Vagas'],['turnover','Turnover'],['banco-horas','Banco de horas'],['medidas','Medidas disciplinares'],['black-list','Black list'],['ferias','Férias'],['auditoria','Auditoria'],['usuarios','Usuários']].concat(OPV_LIST());
+function OPV_LIST(){return [['op-painel','Painel operacional'],['op-prod','Produtividade COP'],['op-almox','Almoxarifado'],['op-comb','Combustível'],['op-frota','Frota']]}
 var PERFIS={master:'Master',editor:'Editor',gestor:'Gestor de base'};
 
 /* ---------- perfis e permissões ---------- */
@@ -847,7 +857,7 @@ function renderFilters(){
   $('#fmes').innerHTML='<button type="button" class="pill '+(f.meses.size?'':'on')+'" data-m="*">Todos</button>'+D.months.map(function(m){return '<button type="button" class="pill '+(f.meses.has(m)?'on':'')+'" data-m="'+m+'" title="'+mfull(m)+'">'+mabr(m)+'</button>'}).join('');
   $('#fsit').innerHTML=[['','Todos'],['ATIVO','Ativos'],['DESLIGADO','Desligados']].map(function(s){return '<button type="button" data-s="'+s[0]+'" class="'+(f.sit===s[0]?'on':'')+'">'+s[1]+'</button>'}).join('');
   var bc={};colabs('bases').forEach(function(o){bc[o.base]=(bc[o.base]||0)+1});
-  var bl=D.bases.filter(function(b){return inScope(b)});
+  var bl=(S.mod==='op'&&S.O?S.O.bases.filter(opInScope):D.bases.filter(function(b){return inScope(b)}));
   $('#fbases').innerHTML=bl.length?bl.map(function(b){return '<label><input type="checkbox" value="'+esc(b)+'"'+(f.bases.has(b)?' checked':'')+'>'+esc(b)+'<em>'+(bc[b]||0)+'</em></label>'}).join(''):'<span class="note">Nenhuma base vinculada.</span>';
   var dc={};colabs('deps').forEach(function(o){dc[o.dep]=(dc[o.dep]||0)+1});
   var q=nk(S.dq),dl=Object.keys(dc).concat(Array.from(f.deps).filter(function(d){return !(d in dc)})).filter(function(d){return !q||nk(d).indexOf(q)>=0}).sort(function(a,b){return (f.deps.has(b)-f.deps.has(a))||(dc[b]||0)-(dc[a]||0)});
@@ -905,8 +915,8 @@ document.addEventListener('click',function(e){if(!e.target.closest('.search'))$$
 document.addEventListener('keydown',function(e){if(e.key==='Escape'){$$('.sugg').forEach(function(b){b.hidden=true});closePop();if(!(imp&&imp.busy))closeLayer()}});
 
 /* ---------- navegação ---------- */
-function allowedViews(){return VIEWS.filter(function(v){if(v[0]==='vagas')return vagasOn();return (v[0]!=='usuarios'&&v[0]!=='auditoria')||can('users')})}
-function setView(v){if(!allowedViews().some(function(x){return x[0]===v}))v='painel';S.view=v;if(location.hash!=='#'+v){try{history.replaceState(null,'','#'+v)}catch(e){location.hash=v}}render();window.scrollTo(0,0)}
+function allowedViews(){var md=S.mod||'pes';var shL=function(v){return v[0]==='usuarios'||v[0]==='auditoria'?1:0};return VIEWS.slice().sort(function(a,b){return shL(a)-shL(b)}).filter(function(v){var sh=v[0]==='usuarios'||v[0]==='auditoria';if(!sh&&modOf(v[0])!==md)return false;if(modOf(v[0])==='op')return opOn();if(v[0]==='vagas')return vagasOn();return (v[0]!=='usuarios'&&v[0]!=='auditoria')||can('users')})}
+function setView(v){if(v&&v!=='usuarios'&&v!=='auditoria'&&opOn())S.mod=modOf(v);if(!allowedViews().some(function(x){return x[0]===v}))v=S.mod==='op'?'op-painel':'painel';S.view=v;if(location.hash!=='#'+v){try{history.replaceState(null,'','#'+v)}catch(e){location.hash=v}}render();window.scrollTo(0,0)}
 window.addEventListener('hashchange',function(){var v=location.hash.slice(1);if(v&&v!==S.view)setView(v)});
 $('#tabs').addEventListener('click',function(e){var b=e.target.closest('button');if(b)setView(b.dataset.v)});
 
@@ -921,13 +931,16 @@ function render(){
     view.innerHTML=noAccessHTML();wireNoAccess();
     drawHero();return}
   $('#side').querySelectorAll('.sec.fx').forEach(function(s){s.hidden=false});
-  var tv=allowedViews();if(!tv.some(function(x){return x[0]===S.view}))S.view='painel';
+  if(!opOn())S.mod='pes';var tv=allowedViews();if(!tv.some(function(x){return x[0]===S.view}))S.view=S.mod==='op'?'op-painel':'painel';
+  drawMod();
   $('#tabs').hidden=false;$('#tabs').innerHTML=tv.map(function(v){return '<button type="button" data-v="'+v[0]+'" class="'+(S.view===v[0]?'on':'')+'"'+(S.view===v[0]?' aria-current="page"':'')+'>'+v[1]+'</button>'}).join('');
   if(!S.D){view.innerHTML='<div class="empty"><h2>Carregando</h2><p>Buscando os dados salvos no ERP.</p></div>';return}
+  if(S.mod==='op'&&(!S.O||S._opStale)){try{opBuild()}catch(e){try{console.error(e)}catch(x){}S.O={bases:[],cop:[],cn:[],an:[],term:[],aces:[],entr:[],comb:[],frota:[],tec1:[],phist:[],pcoord:[],faixa:{},meta:{},cod:{},link:{},techs:{}}}S._opStale=false}
   try{renderFilters();drawHero()}catch(e){try{console.error(e)}catch(x){}}
-  if(!S.D.months.length&&!S.D.cad.length&&S.view!=='usuarios'&&S.view!=='vagas'){
+  ['#fmes','#fsit'].forEach(function(s){var el=$(s);if(el&&el.closest('.sec'))el.closest('.sec').hidden=S.mod==='op'});
+  if(!S.D.months.length&&!S.D.cad.length&&S.view!=='usuarios'&&S.view!=='vagas'&&modOf(S.view)!=='op'){
     view.innerHTML='<div class="empty"><h2>Nenhuma base carregada</h2><p>'+(can('import')?'Use <b>Importar planilha</b> na barra lateral. O ERP lê todas as abas do arquivo: presença de cada mês, colaboradores ativos e desligados, banco de horas e medidas disciplinares.':'A base ainda não foi carregada. Um usuário Master ou Editor precisa importar a planilha.')+'</p></div>';return}
-  var fn={painel:vPainel,presenca:vPresenca,colaboradores:vColab,turnover:vTurnover,'banco-horas':vBanco,medidas:vMedidas,'black-list':vBlack,ferias:vFerias,auditoria:vAuditoria,batidas:vBatidas,vagas:vVagas,usuarios:vUsuarios}[S.view];
+  var fn={painel:vPainel,presenca:vPresenca,colaboradores:vColab,turnover:vTurnover,'banco-horas':vBanco,medidas:vMedidas,'black-list':vBlack,ferias:vFerias,auditoria:vAuditoria,batidas:vBatidas,vagas:vVagas,'op-painel':vOpPainel,'op-prod':vOpProd,'op-almox':vOpAlmox,'op-comb':vOpComb,'op-frota':vOpFrota,usuarios:vUsuarios}[S.view];
   try{view.innerHTML=fn()}catch(e){try{console.error(e)}catch(x){}view.innerHTML='<div class="empty"><h2>Sem dados para exibir</h2><p>Ajuste os filtros ou recarregue a página.</p></div>';return}
   if(S.view==='colaboradores'){var bi=$('#bigq');if(bi)wireSearch(bi,$('#bigsugg'),function(k){openColab(k)});var ei=$('#editq');if(ei)wireSearch(ei,$('#editsugg'),function(k){var o=S.D.C[k];if(o)colabForm(o)})}
   if(S.view==='usuarios')wireUsers();
@@ -946,19 +959,25 @@ function wireNoAccess(){
     if(!lsSet('erp_codigo',c))S._memCode=c;else S._memCode=c;render()});
   var b=$('#reqBtn');if(b)b.onclick=async function(){b.disabled=true;try{await S.db.doc('solicitacoes/'+S.me.id).set({id:S.me.id,email:S.me.email||null,em:new Date().toISOString()});toast('Pedido enviado','ok')}catch(x){b.disabled=false;toast('Não foi possível enviar o pedido. Use o código de acesso.')}};
 }
+function drawMod(){var el=$('#modsw');if(!el){el=document.createElement('div');el.id='modsw';el.className='modsw';$('#tabs').parentNode.insertBefore(el,$('#tabs'))}
+  if(!opOn()){el.hidden=true;return}el.hidden=false;var m=S.mod||'pes';
+  el.innerHTML=[['pes','Gestão de Pessoas','Presença, colaboradores, batidas, férias, vagas e turnover'],['op','Operacional','Produtividade COP, almoxarifado, combustível e frota']].map(function(x){return '<button type="button" data-mod="'+x[0]+'" class="'+(m===x[0]?'on':'')+'"'+(m===x[0]?' aria-pressed="true"':' aria-pressed="false"')+'><b>'+x[1]+'</b><span>'+x[2]+'</span></button>'}).join('');
+  $('#htitle').textContent=m==='op'?'Operacional':'Gestão de Pessoas';var eb=document.querySelector('.hero .eyebrow');if(eb)eb.textContent=m==='op'?'ERP · Produtividade · Almoxarifado · Combustível · Frota':'ERP de pessoas · Presença · Absenteísmo · Turnover'}
 function drawRole(){
   var r=S.role,el=$('#role');
   el.className='role'+(r?'':' ro');
   el.querySelector('strong span').textContent=r?(PERFIS[r.perfil]||r.perfil)+(r.nome?' · '+r.nome:''):(S.ld.acc?'Sem acesso':'Verificando perfil…');
   $('#roleSub').textContent=r?(r.bases==='*'?'Todas as bases':(r.bases.length?r.bases.join(', '):'Nenhuma base vinculada')):'';
-  $('#btnImport').hidden=!can('import');
+  $('#btnImport').hidden=!can('import')||S.mod==='op';var oi=$('#btnOpImp');if(oi)oi.hidden=!(can('import')&&S.mod==='op'&&opOn());
+  $('#btnBkp').hidden=!can('users');
   if(window.__sbSair&&!$('#sbOut')){var so=document.createElement('button');so.type='button';so.className='linkb';so.id='sbOut';so.textContent='Sair';so.onclick=window.__sbSair;$('#role').appendChild(so)}
-  if(window.__sbTrocar&&!$('#sbPw2')){var tp=document.createElement('button');tp.type='button';tp.className='linkb';tp.id='sbPw2';tp.textContent='Alterar senha';tp.onclick=window.__sbTrocar;$('#role').appendChild(tp)}
-  $('#btnBkp').hidden=!can('users');$('#btnRest').hidden=!(can('users')&&window.__SB);
+  if(window.__sbTrocar&&!$('#sbPw2')){var tp=document.createElement('button');tp.type='button';tp.className='linkb';tp.id='sbPw2';tp.textContent='Alterar senha';tp.onclick=window.__sbTrocar;$('#role').appendChild(tp)}$('#btnRest').hidden=!(can('users')&&window.__SB);
   var lo=$('#codeOut');if(r&&r.viaCode&&!lo){var a=document.createElement('button');a.type='button';a.className='linkb';a.id='codeOut';a.textContent='Sair (esquecer o código neste navegador)';a.onclick=function(){lsSet('erp_codigo','');S._memCode='';render()};$('#role').appendChild(a)}else if((!r||!r.viaCode)&&lo)lo.remove();
 }
 function drawHero(){
   var D=S.D,i=S.info,bd=$('#badge'),el=$('#summary');
+  if(S.mod==='op'&&D&&S.role&&S.O){var O=S.O,cop=opRows(O.cop),x=opProd(cop);bd.innerHTML='<b>'+esc(hasPer()?perTxt():'Todo o período')+'</b><span>'+(O.importado?'backup de '+new Date(O.importado).toLocaleDateString('pt-BR'):'sem backup importado')+'</span>';
+    el.innerHTML=O.bases.length?'<b>'+int(x.tot)+'</b> OS no modelo TOA'+(S.role.bases==='*'?'':' das suas bases')+', com produtividade de <b>'+(x.pc==null?'—':pct(x.pc))+'</b>. '+O.bases.filter(opPassB).length+' base(s) no escopo.':'Nenhum dado operacional importado.';return}
   if(!D||!S.role){el.textContent=S.role===null&&S.ld.acc?'Acesso restrito a usuários cadastrados.':'Carregando a base…';bd.innerHTML='<b>—</b><span>'+(i&&i.importadoEm?'base de '+new Date(i.importadoEm).toLocaleDateString('pt-BR'):'sem base')+'</span>';return}
   var ms=selMonths(),per=hasPer()?perTxt():!ms.length?'—':ms.length===1?mfull(ms[0]):mabr(ms[0])+' a '+mabr(ms[ms.length-1]);
   bd.innerHTML='<b>'+esc(per)+'</b><span>'+(i&&i.importadoEm?'planilha de '+new Date(i.importadoEm).toLocaleDateString('pt-BR'):'sem planilha importada')+'</span>';
@@ -1221,6 +1240,7 @@ function openColab(k){
   var dr=$('#drest');if(dr)dr.onclick=function(){modal('Voltar aos dados da planilha','Colaboradores','<p>Desfazer as alterações feitas no ERP para <b>'+esc(title(o.n))+'</b> (dados'+(o.transf?' e base':'')+') e voltar ao que vem da planilha?</p>','Desfazer',async function(){
     audLog({acao:'Restauração',ck:o.k,n:o.n,m:o.m||'',base:o.base,det:'Voltou aos dados da planilha'+(o.transf?' (base '+o.transf.b+' → '+(o.transf.ant||'planilha')+')':'')});if(S.colab[cid(o.k)]){await S.db.doc('base/o'+cid(o.k)).delete();delete S.docs['o'+cid(o.k)]}if(S.transf[tid(o.k)]){await S.db.doc('base/o'+tid(o.k)).delete();delete S.docs['o'+tid(o.k)]}
     build();render();toast('Dados da planilha restaurados','ok');reopen(o.k)})};
+  try{var osec=opColabSec(o);if(osec){var dbx=document.querySelector('#layer .drawer .db');if(dbx)dbx.insertAdjacentHTML('beforeend',osec)}}catch(e){}
   $('#dfilter').onclick=function(){closeLayer();S.f.colab=k;S.f.q='';$('#q').value=title(o.n)+(o.m?' · '+o.m:'');apply()};$('#dclose').focus();
 }
 /* ---------- editar colaborador (Master e Editor) ---------- */
@@ -1866,6 +1886,231 @@ document.addEventListener('click',function(e){
   else fAct(k,id,b)});
 document.addEventListener('input',function(e){var id=e.target.id;if(id!=='fpQ'&&id!=='fsQ')return;var v=e.target.value,p=e.target.selectionStart;S.ui[id]=v;clearTimeout(S._fpt);S._fpt=setTimeout(function(){render();var n=$('#'+id);if(n){n.focus();n.setSelectionRange(p,p)}},250)});
 
+/* ---------- Operacional: leitura do backup e montagem dos documentos por base ---------- */
+var OpAgg=(function(){
+'use strict';
+function txt(v){return v==null?'':String(v).replace(/ /g,' ').replace(/\s+/g,' ').trim()}
+function key(v){return txt(v).toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'')}
+function pad(n){return (n<10?'0':'')+n}
+function iso(v){if(v==null||v==='')return '';if(v instanceof Date&&!isNaN(v))return v.getFullYear()+'-'+pad(v.getMonth()+1)+'-'+pad(v.getDate());
+  if(typeof v==='number'&&v>20000&&v<80000){var d=new Date(Math.round((Math.floor(v)-25569)*86400000));return d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate())}
+  var s=txt(v),m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[1]+'-'+m[2]+'-'+m[3];m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);if(m){var y=+m[3];if(y<100)y+=2000;return y+'-'+pad(+m[2])+'-'+pad(+m[1])}return ''}
+function num(v){if(v==null||v==='')return 0;if(typeof v==='number')return v;var s=txt(v).replace(/[R$\s]/g,'');if(/,\d{1,2}$/.test(s))s=s.replace(/\./g,'').replace(',','.');var n=parseFloat(s);return isNaN(n)?0:n}
+function mat(v){var s=String(v==null?'':v).replace(/\D/g,'');return s?String(parseInt(s,10)):''}
+var INTERIOR=['BASE ITATIBA','BASE ITU','BASE JUNDIAI','BASE BRAGANCA','BASE SALTO','BASE INTERIOR'];
+function base(v){var k=key(v);if(!k||k==='SEM BASE'||k==='-'||k==='NONE')return 'SEM BASE';if(k==='TRATATIVA')return 'TRATATIVA';
+  if(k.indexOf('ALMOX')>=0)return 'ALMOXARIFADO';if(k==='COP')return 'COP';if(k.indexOf('CLARO BOX')>=0)return 'BASE CLARO BOX';
+  if(k.indexOf('BRAGANCA')>=0)return 'BASE BRAGANÇA';if(k.indexOf('JUNDIAI')>=0)return 'BASE JUNDIAÍ';if(k.indexOf('ITATIBA')>=0)return 'BASE ITATIBA';if(k==='BASE ITU'||k==='ITU')return 'BASE ITU';
+  if(k.indexOf('BASE ')!==0)k='BASE '+k;if(k==='BASE MOGI DAS CRUZES')k='BASE MOGI';return k}
+function hdr(rows,test){for(var i=0;i<Math.min(rows.length,6);i++){var ks=(rows[i]||[]).map(key);if(test(ks))return {i:i,ks:ks}}return null}
+function col(ks,name){return ks.indexOf(key(name))}
+/* identifica cada aba pelo cabeçalho, como no ERP Operacional */
+function kind(ks){var h=function(n){return ks.indexOf(n)>=0};
+  if(h('SERIAL')&&h('ATLAS'))return 'term';
+  if(h('TIPO ACESSORIO'))return 'aces';
+  if(h('TOTAL TERMINAIS')&&h('RESPONSAVEL'))return 'entr';
+  if(h('PRODUTIVO')&&h('COD BAIXA')&&h('OS'))return 'toa';
+  if(h('CLASSIFICACAO')&&h('BASE ANALISE'))return 'connect';
+  if(h('STATUS TOA')&&h('REVERSAO'))return 'anal';
+  if(h('COORDENADOR')&&h('JAN')&&h('NOV'))return 'tec1';
+  if(h('CATEGORIA')&&h('NIVEL')&&h('NOME'))return 'phist';
+  if(h('AGRUPAMENTO')&&h('MEDIA'))return 'pcoord';
+  if(h('PLACA')&&h('VALOR')&&h('MOTIVO'))return 'comb';
+  if(h('PLACA')&&h('LOGIN')&&h('MATRICULA')&&!h('VALOR'))return 'frota';
+  if(h('CODIGO')&&h('DESCRICAO')&&h('CLASSIFICACAO'))return 'cod';
+  if(h('TIPO')&&h('ITEM')&&h('VALOR'))return 'cfg';
+  return ''}
+function build(sheets){
+  var B={},G={cfg:[],cod:[],tec1:[],phist:[],pcoord:[]},info=[],coordBase={};
+  function bd(b){return B[b]||(B[b]={base:b,tec:[],tix:{},cop:{},cn:{},an:{},term:{},aces:{},entr:[],comb:[],frota:[]})}
+  function tix(o,login,nome){var k=(login?'L'+key(login):'N'+key(nome));var i=o.tix[k];if(i==null){i=o.tec.length;o.tix[k]=i;o.tec.push([txt(login).toUpperCase(),txt(nome).toUpperCase()])}else if(!o.tec[i][1]&&nome)o.tec[i][1]=txt(nome).toUpperCase();return i}
+  function inc(m,k,n){m[k]=(m[k]||0)+(n==null?1:n)}
+  sheets.forEach(function(sh){var rows=sh.rows||[],h=null,kd='';
+    for(var i=0;i<Math.min(rows.length,6);i++){var ks=(rows[i]||[]).map(key);kd=kind(ks);if(kd){h={i:i,ks:ks};break}}
+    if(!h){info.push({aba:sh.name,tipo:'não reconhecida',linhas:0});return}
+    var ks=h.ks,c=function(n){return col(ks,n)},R=rows.slice(h.i+1).filter(function(r){return r&&r.some(function(x){return x!=null&&x!==''})}),g=function(r,n){var j=c(n);return j>=0?r[j]:null};
+    var n=0;
+    if(kd==='term')R.forEach(function(r){var o=bd(base(g(r,'BASE'))),t=tix(o,g(r,'LOGIN'),g(r,'TECNICO')),m=txt(g(r,'MES REFERENCIA'))||iso(g(r,'DATA ALTERACAO')).slice(0,7);inc(o.term,[m,t,txt(g(r,'ATLAS')).toUpperCase(),txt(g(r,'ESTADO')).toUpperCase()].join('|'));n++});
+    else if(kd==='aces')R.forEach(function(r){var o=bd(base(g(r,'BASE'))),t=tix(o,g(r,'LOGIN'),g(r,'TECNICO'));inc(o.aces,[iso(g(r,'DATA')),t,txt(g(r,'TIPO ACESSORIO')).toUpperCase()].join('|'),num(g(r,'QUANTIDADE')));n++});
+    else if(kd==='entr')R.forEach(function(r){var o=bd(base(g(r,'BASE'))),t=tix(o,'',g(r,'TECNICO'));o.entr.push([iso(g(r,'DATA')),t,txt(g(r,'RESPONSAVEL')).toUpperCase()].concat(['HD','EMTA','CONTROLE','HDMI','CB AV','CB DE REDE','CB FORCA','FONTE','TOTAL TERMINAIS'].map(function(x){return num(g(r,x))})));n++});
+    else if(kd==='toa')R.forEach(function(r){var o=bd(base(g(r,'BASE'))),t=tix(o,g(r,'LOGIN'),g(r,'TECNICO')),co=txt(g(r,'COORDENADOR')).toUpperCase();if(co)inc(coordBase[co]||(coordBase[co]={}),o.base);
+      inc(o.cop,[iso(g(r,'DATA CADASTRO')),t,txt(g(r,'CATEGORIA')).toUpperCase()||'SEM CATEGORIA',txt(g(r,'PRODUTIVO')).toUpperCase()||'SEM CLASSIFICACAO',txt(g(r,'JANELA'))||'Sem janela',txt(g(r,'COD BAIXA')),co].join('|'));n++});
+    else if(kd==='connect')R.forEach(function(r){var o=bd(base(g(r,'BASE ANALISE')||g(r,'BASE'))),t=tix(o,g(r,'LOGIN'),g(r,'TECNICO'));
+      inc(o.cn,[iso(g(r,'DATA CADASTRO')),t,txt(g(r,'CATEGORIA')).toUpperCase()||'SEM CATEGORIA',txt(g(r,'CLASSIFICACAO')).toUpperCase()||'SEM CLASSIFICACAO',txt(g(r,'STATUS')).toUpperCase()].join('|'));n++});
+    else if(kd==='anal')R.forEach(function(r){var o=bd(base(g(r,'BASE'))),t=tix(o,g(r,'LOGIN'),g(r,'TECNICO'));
+      inc(o.an,[iso(g(r,'DATA CADASTRO')),t,txt(g(r,'STATUS TOA')).toLowerCase()||'sem status',txt(g(r,'REVERSAO')).toUpperCase()==='SIM'?'S':'N'].join('|'));inc(o.an,[iso(g(r,'DATA CADASTRO')),t,'#term',''].join('|'),num(g(r,'TOTAL DE TERMINAIS')));n++});
+    else if(kd==='comb')R.forEach(function(r){var o=bd(base(g(r,'BASE')));o.comb.push([iso(g(r,'DATA')),txt(g(r,'MES'))||iso(g(r,'DATA')).slice(0,7),mat(g(r,'MATRICULA')),txt(g(r,'COLABORADOR')).toUpperCase(),txt(g(r,'PLACA')).toUpperCase(),num(g(r,'VALOR')),txt(g(r,'MOTIVO')),txt(g(r,'OPERACAO')),txt(g(r,'COORDENADOR')).toUpperCase(),txt(g(r,'STATUS')).toUpperCase(),num(g(r,'KM')),txt(g(r,'PROJETO'))]);n++});
+    else if(kd==='frota')R.forEach(function(r){var o=bd(base(g(r,'BASE')));o.frota.push([mat(g(r,'MATRICULA')),txt(g(r,'NOME')).toUpperCase(),txt(g(r,'PLACA')).toUpperCase(),txt(g(r,'LOGIN')).toUpperCase(),txt(g(r,'STATUS')).toUpperCase()]);n++});
+    else if(kd==='tec1')R.forEach(function(r){G.tec1.push([txt(g(r,'COORDENADOR')).toUpperCase()].concat(['JAN','FEV','MAR','ABR','MAI','JUN','JUL','AGO','SET','OUT','NOV','DEZ'].map(function(x){var v=g(r,x);return v==null||v===''?null:num(v)})));n++});
+    else if(kd==='phist'){var ms=rows[h.i].map(function(x){return txt(x)}).filter(function(x){return /^\d{4}-\d{2}$/.test(x)});R.forEach(function(r){G.phist.push([txt(g(r,'CATEGORIA')).toUpperCase(),txt(g(r,'NIVEL')).toUpperCase(),txt(g(r,'NOME')).toUpperCase()].concat(ms.map(function(m){var v=g(r,m);return v==null||v===''?null:num(v)})));n++});G.phistM=ms}
+    else if(kd==='pcoord')R.forEach(function(r){G.pcoord.push([txt(g(r,'AGRUPAMENTO')),txt(g(r,'NOME')).toUpperCase(),txt(g(r,'MES'))].concat(['AGEND TEL','SAFRA','DESC OPCAO','DESC I','MEDIA','OS COM BAIXA'].map(function(x){return num(g(r,x))})));n++});
+    else if(kd==='cod')R.forEach(function(r){G.cod.push([txt(g(r,'CODIGO')),txt(g(r,'DESCRICAO')),txt(g(r,'CLASSIFICACAO'))]);n++});
+    else if(kd==='cfg')R.forEach(function(r){G.cfg.push([txt(g(r,'TIPO')),txt(g(r,'ITEM')),g(r,'VALOR')]);n++});
+    info.push({aba:sh.name,tipo:kd,linhas:n})});
+  /* coordenador -> base principal (para o histórico por coordenador respeitar a base de cada gestor) */
+  var cb={};Object.keys(coordBase).forEach(function(co){var m=coordBase[co],tot=0;Object.keys(m).forEach(function(b){tot+=m[b]});cb[co]=Object.keys(m).filter(function(b){return m[b]>=tot*0.1}).sort(function(a,b){return m[b]-m[a]})});
+  var inB=function(co,b){return (cb[co]||[]).indexOf(b)>=0};
+  var docs={};
+  Object.keys(B).forEach(function(b){var o=B[b],id='b_'+key(b).replace(/[^A-Z0-9]+/g,'_');
+    var pack=function(m){return Object.keys(m).map(function(k){return k.split('|').concat([m[k]])})};
+    docs[id]={tipo:'opbase',base:b,tec:o.tec,cop:pack(o.cop),cn:pack(o.cn),an:pack(o.an),term:pack(o.term),aces:pack(o.aces),entr:o.entr,comb:o.comb,frota:o.frota,
+      tec1:G.tec1.filter(function(r){return inB(r[0],b)}),phist:G.phist.filter(function(r){return r[1]==='COORDENADOR'&&inB(r[2],b)||r[1]==='BASE'&&base(r[2])===b}),pcoord:G.pcoord.filter(function(r){return r[0]==='Coordenador'&&inB(r[1],b)||r[0]==='Base'&&base(r[1])===b})}});
+  docs.geral={tipo:'opgeral',base:'*',tec1:G.tec1,phist:G.phist,phistM:G.phistM||[],pcoord:G.pcoord};
+  docs.config={tipo:'opcfg',base:'',cfg:G.cfg,cod:G.cod,phistM:G.phistM||[],coordBase:cb};
+  return {docs:docs,abas:info}}
+return {build:build,base:base,key:key,INTERIOR:INTERIOR}})();
+
+
+/* ================= MÓDULO OPERACIONAL (experimental) ================= */
+var OPV=[['op-painel','Painel operacional'],['op-prod','Produtividade COP'],['op-almox','Almoxarifado'],['op-comb','Combustível'],['op-frota','Frota']];
+var OPCAT=[['AGENDAMENTO TEL','AGEND TEL'],['SAFRA CONECTADO','SAFRA'],['DESC OPÇÃO','DESC OPÇÃO'],['DESC INAD','DESC I'],['INSTALAÇÃO','INSTALAÇÃO'],['MUDANÇA DE PACOTE','MUD. PACOTE'],['TROCA DE EQUIPAMENTO','TROCA EQUIP.'],['TROCA DE CONTROLE','TROCA CONTROLE']];
+var OPINT=['BASE ITATIBA','BASE ITU','BASE JUNDIAÍ','BASE BRAGANÇA','BASE SALTO'];
+function opOn(){return !!window.__SB}
+function modOf(v){return v&&v.indexOf('op-')===0?'op':'pes'}
+function opInScope(b){var r=S.role;if(!r)return false;if(r.bases==='*')return true;if(r.bases.indexOf(b)>=0)return true;return b==='BASE INTERIOR'&&r.bases.some(function(x){return OPINT.indexOf(x)>=0})}
+/* monta as estruturas a partir dos documentos que o banco liberou para o usuário */
+function opBuild(){
+  var docs=S.opd||{},O={bases:[],cop:[],cn:[],an:[],term:[],aces:[],entr:[],comb:[],frota:[],tec1:[],phist:[],pcoord:[],cfg:[],cod:{},faixa:{},meta:{},link:{},techs:{},geral:null,importado:null};
+  var cfg=docs.config;if(cfg){(cfg.cfg||[]).forEach(function(r){if(/^Faixa verde/i.test(r[0]))(O.faixa[r[1]]=O.faixa[r[1]]||{}).v=+r[2];else if(/^Faixa amarela/i.test(r[0]))(O.faixa[r[1]]=O.faixa[r[1]]||{}).a=+r[2];else if(r[0]==='Meta')O.meta[r[1]]=+r[2]});(cfg.cod||[]).forEach(function(r){O.cod[r[0]]=[r[1],r[2]]});O.phistM=cfg.phistM||[];O.importado=cfg.importadoEm||null;O.por=cfg.por||''}
+  O.geral=docs.geral||null;
+  var C=(S.D&&S.D.C)||{},byMat={},byName={};Object.keys(C).forEach(function(k){var o=C[k];if(o.m)byMat[o.m]=k;var n=nk(o.n);if(n&&!(n in byName))byName[n]=k;else if(n&&byName[n]!==k&&C[byName[n]].sit!=='ATIVO'&&o.sit==='ATIVO')byName[n]=k});
+  var login2mat={};Object.keys(docs).forEach(function(id){var d=docs[id];if(d&&d.tipo==='opbase')(d.frota||[]).forEach(function(f){if(f[3]&&f[0])login2mat[f[3]]=f[0]})});
+  function tkey(login,nome){return login?'L'+login:'N'+nk(nome)}
+  function lk(login,nome,m){var t=tkey(login,nome);if(t in O.link)return O.link[t];var k=null,mm=m||login2mat[login];if(mm&&byMat[mm])k=byMat[mm];else if(nome&&byName[nk(nome)])k=byName[nk(nome)];O.link[t]=k;return k}
+  Object.keys(docs).forEach(function(id){var d=docs[id];if(!d||d.tipo!=='opbase')return;var b=d.base;if(O.bases.indexOf(b)<0)O.bases.push(b);
+    var T=(d.tec||[]).map(function(t){var key=tkey(t[0],t[1]),ck=lk(t[0],t[1]);var e=O.techs[key]||(O.techs[key]={key:key,login:t[0],n:t[1],ck:ck,bases:{}});e.bases[b]=1;if(!e.n&&t[1])e.n=t[1];return e});
+    (d.cop||[]).forEach(function(r){O.cop.push({d:r[0],t:T[+r[1]],b:b,cat:r[2],cl:r[3],jan:r[4],cod:r[5],co:r[6],n:+r[7]})});
+    (d.cn||[]).forEach(function(r){O.cn.push({d:r[0],t:T[+r[1]],b:b,cat:r[2],cl:r[3],st:r[4],n:+r[5]})});
+    (d.an||[]).forEach(function(r){O.an.push({d:r[0],t:T[+r[1]],b:b,st:r[2],rev:r[3],n:+r[4]})});
+    (d.term||[]).forEach(function(r){O.term.push({m:r[0],t:T[+r[1]],b:b,tp:r[2],es:r[3],n:+r[4]})});
+    (d.aces||[]).forEach(function(r){O.aces.push({d:r[0],t:T[+r[1]],b:b,tp:r[2],n:+r[3]})});
+    (d.entr||[]).forEach(function(r){O.entr.push({d:r[0],t:T[+r[1]],b:b,resp:r[2],hd:r[3],emta:r[4],ctrl:r[5],hdmi:r[6],av:r[7],rede:r[8],forca:r[9],fonte:r[10],tot:r[11]})});
+    (d.comb||[]).forEach(function(r){O.comb.push({d:r[0],mes:r[1],m:r[2],n:r[3],placa:r[4],v:+r[5],mot:r[6],oper:r[7],co:r[8],st:r[9],km:+r[10],proj:r[11],b:b,ck:lk('',r[3],r[2])})});
+    (d.frota||[]).forEach(function(r){O.frota.push({m:r[0],n:r[1],placa:r[2],login:r[3],st:r[4],b:b,ck:lk(r[3],r[1],r[0])})});
+    O.tec1=O.tec1.concat(d.tec1||[]);O.phist=O.phist.concat(d.phist||[]);O.pcoord=O.pcoord.concat(d.pcoord||[])});
+  if(O.geral){O.tec1=O.geral.tec1||O.tec1;O.phist=O.geral.phist||O.phist;O.pcoord=O.geral.pcoord||O.pcoord}
+  var dedup=function(a){var s={};return a.filter(function(r){var k=JSON.stringify(r);if(s[k])return false;s[k]=1;return true})};O.tec1=dedup(O.tec1);O.pcoord=dedup(O.pcoord);O.phist=dedup(O.phist);
+  O.bases.sort();S.O=O}
+/* filtros da lateral aplicados ao operacional */
+function opPassB(b){return opInScope(b)&&(!S.f.bases.size||S.f.bases.has(b))}
+function opPassT(t){if(!t)return true;var q=S.f.q,c=S.f.colab;if(c)return t.ck===c;if(!q)return true;var qd=q.replace(/\D/g,'');var o=t.ck&&S.D.C[t.ck];if(qd&&/^\s*\d+\s*$/.test(q))return !!(o&&o.m.indexOf(qd)===0);return nk(t.n||'').indexOf(nk(q))>=0||(t.login||'').indexOf(q.toUpperCase())>=0}
+function opPassD(d){return !d||dayIn(d)}
+function opPassM(m){return !m||!hasPer()||monthIn(m)}
+function opRows(arr,dk){return arr.filter(function(r){return opPassB(r.b)&&opPassT(r.t)&&(dk==='m'?opPassM(r.m):opPassD(r.d))})}
+function opTec(t){if(!t)return '—';var nm=esc(title(t.n||t.login||'—'));return t.ck&&S.D.C[t.ck]?'<button type="button" class="lnk" data-colab="'+esc(t.ck)+'" title="Abrir ficha do colaborador">'+nm+'</button>':nm+(t.login?' <small class="note">'+esc(t.login)+'</small>':'')}
+function opFx(lbl,v){var f=S.O.faixa[lbl];if(!f||v==null)return '';return v>=f.v?'ok':v>=f.a?'wa':'no'}
+function pc1(a,b){return b?a/b*100:null}
+function opPct(v,fx){return v==null?'—':'<span class="st '+(fx||'')+'">'+pct(v)+'</span>'}
+function opAggT(rows,fn){var m={};rows.forEach(function(r){var k=fn(r);if(k==null)return;(m[k]=m[k]||[]).push(r)});return m}
+function opProd(rows){var p=0,i=0,e=0;rows.forEach(function(r){if(r.cl==='PRODUTIVO')p+=r.n;else if(r.cl==='IMPRODUTIVO')i+=r.n;else if(r.cl==='EXPURGO')e+=r.n});return {p:p,i:i,e:e,tot:p+i+e,pc:pc1(p,p+i)}}
+function opEmpty(){return '<div class="empty"><h2>Nenhum dado operacional carregado</h2><p>'+(can('import')?'Use <b>Importar backup operacional</b> na barra lateral e escolha o arquivo de backup do ERP Operacional (Backup_ERP_Operacional.xlsx). O ERP lê todas as abas e separa os dados por base.':'Os dados operacionais da sua base ainda não foram importados. Um usuário Master ou Editor precisa importar o backup do ERP Operacional.')+'</p></div>'}
+/* presença do colaborador no mesmo período (conversa com Gestão de Pessoas) */
+function opPres(ck){var o=S.D.C[ck];if(!o)return null;var p=0,f=0;(o.rows||[]).forEach(function(x){var P=S.D.pres[x.mes];x.r.c.forEach(function(cd,j){var d=P.dias[j];if(!dayIn(d))return;if(S.O.copDias&&!S.O.copDias[d])return;if(cd==='OK'||cd==='MANUT.'||cd==='CURSO'||cd==='ETN')p++;else if(cd==='FALTA'||cd==='ABAND.')f++})});return {p:p,f:f}}
+/* ---------- Painel operacional ---------- */
+function vOpPainel(){
+  var O=S.O;if(!O.bases.length)return opEmpty();
+  var cop=opRows(O.cop),pr=opProd(cop),term=opRows(O.term,'m'),comb=opRows(O.comb),dias={};cop.forEach(function(r){dias[r.d]=1});
+  var tt={},tl=0,tlk=0;cop.forEach(function(r){if(r.t)tt[r.t.key]=r.t});Object.keys(tt).forEach(function(k){tl++;if(tt[k].ck)tlk++});
+  var termN=term.reduce(function(s,r){return s+r.n},0),combV=comb.reduce(function(s,r){return s+r.v},0);
+  var h='<section class="kpis">'+kpi('OS no período (TOA)',int(pr.tot),Object.keys(dias).length+' dias com atividade','lead')+kpi('Produtividade',pr.pc==null?'—':pct(pr.pc),int(pr.p)+' produtivas · '+int(pr.i)+' improdutivas')+kpi('Expurgo',int(pr.e),'fora do cálculo')+
+    kpi('Técnicos no período',int(tl),tlk+' ligados ao cadastro de pessoas')+kpi('Terminais recolhidos',int(termN),'pelo mês de referência')+kpi('Combustível',combV.toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0}),comb.length+' lançamentos')+'</section>';
+  var byB=opAggT(cop,function(r){return r.b}),bl=Object.keys(byB).map(function(b){var x=opProd(byB[b]);return {k:b,v:x.pc||0,t:x.tot,hot:opFx('AGEND TEL',x.pc)==='no'}}).sort(function(a,b){return b.v-a.v});
+  var ds=Object.keys(dias).sort(),byD=opAggT(cop,function(r){return r.d});
+  h+='<div class="grid2">'+card('Produtividade por base','Produtivas ÷ (produtivas + improdutivas) no modelo TOA · clique para filtrar',hbars(bl,function(x){return pct(x.v)+' · '+int(x.t)+' OS'},{f:'bases'}))+
+    card('OS por dia','Barras: produtivas e improdutivas. Linha: % de produtividade.',chart(ds.map(function(d){return dbr(d).slice(0,5)}),[{name:'Produtivas',color:'#3fbf7f',v:ds.map(function(d){return opProd(byD[d]).p})},{name:'Improdutivas',color:'#e20d1f',v:ds.map(function(d){return opProd(byD[d]).i})}],{name:'Produtividade',v:ds.map(function(d){return opProd(byD[d]).pc||0}),fmt:function(v){return pct(v,0)}}))+'</div>';
+  var byC=opAggT(cop,function(r){return r.cat});var cr=OPCAT.filter(function(c){return byC[c[0]]}).map(function(c){var x=opProd(byC[c[0]]);return '<tr><td>'+esc(title(c[0]))+'</td><td class="r">'+int(x.tot)+'</td><td class="r">'+int(x.p)+'</td><td class="r">'+int(x.i)+'</td><td class="r">'+opPct(x.pc,opFx(c[1],x.pc))+'</td><td class="note">≥'+((S.O.faixa[c[1]]||{}).v||'—')+' / ≥'+((S.O.faixa[c[1]]||{}).a||'—')+'</td></tr>'}).join('');
+  var tec1=O.tec1.filter(function(r){return r[0]!=='TOTAL GERAL'||S.role.bases==='*'}),MS=['JAN','FEV','MAR','ABR','MAI','JUN','JUL','AGO','SET','OUT','NOV','DEZ'];
+  h+='<div class="grid2">'+card('Produtividade por categoria','Faixas de cor conforme as metas do ERP Operacional.','<div class="tbx" style="max-height:none"><table><thead><tr><th>Categoria</th><th class="r">OS</th><th class="r">Produtivas</th><th class="r">Improdutivas</th><th class="r">%</th><th>Verde / amarelo</th></tr></thead><tbody>'+cr+'</tbody></table></div>')+
+    card('TEC 1 por coordenador (%)','Histórico mensal importado do ERP Operacional.',tec1.length?'<div class="tbx" style="max-height:none"><table><thead><tr><th>Coordenador</th>'+MS.slice(0,11).map(function(m){return '<th class="r">'+m+'</th>'}).join('')+'</tr></thead><tbody>'+tec1.map(function(r){return '<tr><td>'+esc(title(r[0]))+'</td>'+r.slice(1,12).map(function(v){return '<td class="r">'+(v==null?'—':v)+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table></div>':'<p class="note">Sem histórico para as suas bases.</p>')+'</div>';
+  h+='<p class="note">Modelo experimental. Importado em '+(O.importado?new Date(O.importado).toLocaleString('pt-BR'):'—')+(O.por?' por '+esc(O.por):'')+'. Os filtros da lateral (período, base, colaborador e departamento) valem para os dois módulos.</p>';
+  return h}
+/* ---------- Produtividade COP ---------- */
+function vOpProd(){
+  var O=S.O;if(!O.bases.length)return opEmpty();var md=S.ui.opPm||'tec',cop=opRows(O.cop),cn=opRows(O.cn);O.copDias={};cop.forEach(function(r){O.copDias[r.d]=1});
+  var seg='<div class="seg2" style="margin-bottom:12px">'+[['tec','Por técnico'],['base','Por base e coordenador'],['cod','Códigos de baixa'],['cn','CONNECT x TOA']].map(function(x){return '<button type="button" data-opm="'+x[0]+'" class="'+(md===x[0]?'on':'')+'">'+x[1]+'</button>'}).join('')+'</div>';
+  var h=seg,E=S._exp=S._exp||{};
+  if(md==='tec'){var g=opAggT(cop,function(r){return r.t?r.t.key:null}),L=Object.keys(g).map(function(k){var rs=g[k],t=rs[0].t,x=opProd(rs),dd={};rs.forEach(function(r){dd[r.d]=1});var bc=opAggT(rs,function(r){return r.cat}),pc=function(c){return bc[c]?opProd(bc[c]).pc:null};
+      var ps=t.ck?opPres(t.ck):null;return {t:t,b:Object.keys(t.bases).join(', '),x:x,dias:Object.keys(dd).length,pres:ps,ag:pc('AGENDAMENTO TEL'),sa:pc('SAFRA CONECTADO'),dop:pc('DESC OPÇÃO'),di:pc('DESC INAD')}}).sort(function(a,b){return b.x.tot-a.x.tot});
+    E.opprod=L;var lk=L.filter(function(r){return r.t.ck}).length;
+    h+=card('Produtividade por técnico',L.length+' técnicos · '+lk+' ligados ao cadastro de pessoas (presença e faltas do mesmo período vêm do módulo Gestão de Pessoas).',
+      L.length?'<div class="tbx"><table><thead><tr><th>Técnico</th><th>Base</th><th class="r">OS</th><th class="r">Produtivas</th><th class="r">Improd.</th><th class="r">% Prod.</th><th class="r">Agend. Tel</th><th class="r">Safra</th><th class="r">Desc. Opção</th><th class="r">Desc. I</th><th class="r">Dias com OS</th><th class="r">Dias presentes</th><th class="r">Faltas</th><th class="r">OS por dia</th></tr></thead><tbody>'+
+      L.map(function(r){var x=r.x;return '<tr><td>'+opTec(r.t)+'</td><td>'+esc(r.b)+'</td><td class="r">'+int(x.tot)+'</td><td class="r">'+int(x.p)+'</td><td class="r">'+int(x.i)+'</td><td class="r">'+opPct(x.pc,opFx('AGEND TEL',x.pc))+'</td><td class="r">'+opPct(r.ag,opFx('AGEND TEL',r.ag))+'</td><td class="r">'+opPct(r.sa,opFx('SAFRA',r.sa))+'</td><td class="r">'+opPct(r.dop,opFx('DESC OPÇÃO',r.dop))+'</td><td class="r">'+opPct(r.di,opFx('DESC I',r.di))+'</td><td class="r">'+r.dias+'</td><td class="r">'+(r.pres?r.pres.p:'—')+'</td><td class="r">'+(r.pres?(r.pres.f?'<b style="color:#ff6b74">'+r.pres.f+'</b>':'0'):'—')+'</td><td class="r">'+(r.dias?(x.tot/r.dias).toFixed(1).replace('.',','):'—')+'</td></tr>'}).join('')+'</tbody></table></div>':'<p class="note">Nenhuma OS nos filtros escolhidos.</p>',expTools('opprod'))}
+  else if(md==='base'){var gb=opAggT(cop,function(r){return r.b}),gc=opAggT(cop,function(r){return r.co||'SEM COORDENADOR'});
+    var row=function(k,rs){var x=opProd(rs),bc=opAggT(rs,function(r){return r.cat}),f=function(c,l){var v=bc[c]?opProd(bc[c]).pc:null;return '<td class="r">'+opPct(v,opFx(l,v))+'</td>'};return '<tr><td>'+esc(title(k))+'</td><td class="r">'+int(x.tot)+'</td><td class="r">'+opPct(x.pc,opFx('AGEND TEL',x.pc))+'</td>'+f('AGENDAMENTO TEL','AGEND TEL')+f('SAFRA CONECTADO','SAFRA')+f('DESC OPÇÃO','DESC OPÇÃO')+f('DESC INAD','DESC I')+'<td class="r">'+int(x.e)+'</td></tr>'};
+    var th='<thead><tr><th>Nome</th><th class="r">OS</th><th class="r">% Prod.</th><th class="r">Agend. Tel</th><th class="r">Safra</th><th class="r">Desc. Opção</th><th class="r">Desc. I</th><th class="r">Expurgo</th></tr></thead>';
+    h+='<div class="grid2">'+card('Por base','Modelo TOA no período filtrado.','<div class="tbx" style="max-height:none"><table>'+th+'<tbody>'+Object.keys(gb).sort().map(function(k){return row(k,gb[k])}).join('')+'</tbody></table></div>')+card('Por coordenador','Modelo TOA no período filtrado.','<div class="tbx" style="max-height:none"><table>'+th+'<tbody>'+Object.keys(gc).sort().map(function(k){return row(k,gc[k])}).join('')+'</tbody></table></div>')+'</div>';
+    if(O.pcoord.length)h+=card('Produtividade por coordenador e base (consolidado do ERP Operacional)','Valores mensais calculados no ERP Operacional (%).','<div class="tbx" style="max-height:none"><table><thead><tr><th>Agrupamento</th><th>Nome</th><th>Mês</th><th class="r">Agend. Tel</th><th class="r">Safra</th><th class="r">Desc. Opção</th><th class="r">Desc. I</th><th class="r">Média</th><th class="r">OS com baixa</th></tr></thead><tbody>'+O.pcoord.map(function(r){return '<tr><td>'+esc(r[0])+'</td><td>'+esc(title(r[1]))+'</td><td>'+esc(r[2])+'</td>'+r.slice(3,8).map(function(v){return '<td class="r">'+pct(v)+'</td>'}).join('')+'<td class="r">'+int(r[8])+'</td></tr>'}).join('')+'</tbody></table></div>')}
+  else if(md==='cod'){var gk=opAggT(cop,function(r){return r.cod||'—'}),tot=cop.reduce(function(s,r){return s+r.n},0),L2=Object.keys(gk).map(function(k){var n=gk[k].reduce(function(s,r){return s+r.n},0),cd=O.cod[k]||['(sem descrição)',gk[k][0].cl];return {k:k,n:n,d:cd[0],c:cd[1]}}).sort(function(a,b){return b.n-a.n});E.opcod=L2;
+    h+=card('Códigos de baixa','Quantidade de OS por código no modelo TOA, com a classificação usada no ERP.','<div class="tbx"><table><thead><tr><th>Código</th><th>Descrição</th><th>Classificação</th><th class="r">OS</th><th class="r">% do total</th></tr></thead><tbody>'+L2.map(function(r){return '<tr><td><b>'+esc(r.k)+'</b></td><td>'+esc(r.d)+'</td><td><span class="st '+(/^produt/i.test(r.c)?'ok':/expurgo/i.test(r.c)?'':'no')+'">'+esc(title(r.c||''))+'</span></td><td class="r">'+int(r.n)+'</td><td class="r">'+pct(pc1(r.n,tot))+'</td></tr>'}).join('')+'</tbody></table></div>',expTools('opcod'))}
+  else{var a=opAggT(cop,function(r){return r.b}),b2=opAggT(cn,function(r){return r.b}),ks=Object.keys(a).concat(Object.keys(b2)).filter(function(k,i,s){return s.indexOf(k)===i}).sort();
+    h+=card('CONNECT x TOA por base','Baixas registradas no CONNECT comparadas ao modelo TOA, pela base usada no cruzamento.','<div class="tbx" style="max-height:none"><table><thead><tr><th>Base</th><th class="r">OS TOA</th><th class="r">Baixas CONNECT</th><th class="r">Produtivas CONNECT</th><th class="r">Improdutivas CONNECT</th><th class="r">Expurgo CONNECT</th><th class="r">Sem baixa</th><th class="r">% Prod. CONNECT</th></tr></thead><tbody>'+
+      ks.map(function(k){var t=opProd(a[k]||[]),c=opProd(b2[k]||[]),sb=(b2[k]||[]).filter(function(r){return r.cl==='SEM BAIXA'}).reduce(function(s,r){return s+r.n},0);return '<tr><td>'+esc(k)+'</td><td class="r">'+int(t.tot)+'</td><td class="r">'+int(c.tot+sb)+'</td><td class="r">'+int(c.p)+'</td><td class="r">'+int(c.i)+'</td><td class="r">'+int(c.e)+'</td><td class="r">'+int(sb)+'</td><td class="r">'+opPct(c.pc,opFx('AGEND TEL',c.pc))+'</td></tr>'}).join('')+'</tbody></table></div>')}
+  return h}
+/* ---------- Almoxarifado ---------- */
+function vOpAlmox(){
+  var O=S.O;if(!O.bases.length)return opEmpty();var md=S.ui.opAm||'term',E=S._exp=S._exp||{};
+  var seg='<div class="seg2" style="margin-bottom:12px">'+[['term','Terminais recolhidos'],['entr','Entregas e metas'],['aces','Acessórios']].map(function(x){return '<button type="button" data-opa="'+x[0]+'" class="'+(md===x[0]?'on':'')+'">'+x[1]+'</button>'}).join('')+'</div>',h=seg;
+  if(md==='term'){var T=opRows(O.term,'m'),ms=T.map(function(r){return r.m}).filter(function(m,i,s){return m&&s.indexOf(m)===i}).sort(),tps=['EMTA','DECODER DIGITAL','ROTEADOR WI-FI'];
+    var tot=T.reduce(function(s,r){return s+r.n},0),byM=opAggT(T,function(r){return r.m}),es=opAggT(T,function(r){return r.es});
+    h+='<section class="kpis k4">'+kpi('Terminais recolhidos',int(tot),ms.length?mabr(ms[0])+' a '+mabr(ms[ms.length-1]):'—','lead')+tps.map(function(tp){var n=T.filter(function(r){return r.tp===tp}).reduce(function(s,r){return s+r.n},0);return kpi(title(tp),int(n),pct(pc1(n,tot),0)+' do total')}).join('')+'</section>';
+    h+='<div class="grid2">'+card('Recolhimento por mês','Mês de referência do almoxarifado.',chart(ms.map(mabr),tps.map(function(tp,i){return {name:title(tp),color:['#4472c4','#ed7d31','#3fbf7f'][i],v:ms.map(function(m){return (byM[m]||[]).filter(function(r){return r.tp===tp}).reduce(function(s,r){return s+r.n},0)})}})))+
+      card('Estado dos terminais','Estado registrado no sistema do almoxarifado.',hbars(Object.keys(es).map(function(k){return {k:k,l:title(k),v:es[k].reduce(function(s,r){return s+r.n},0)}}).sort(function(a,b){return b.v-a.v}),function(x){return int(x.v)}))+'</div>';
+    var g=opAggT(T,function(r){return r.t?r.t.key:null}),L=Object.keys(g).map(function(k){var rs=g[k],o={t:rs[0].t,b:Object.keys(rs[0].t.bases).join(', '),tot:0};tps.forEach(function(tp){o[tp]=0});rs.forEach(function(r){o.tot+=r.n;if(tp=r.tp,o[tp]!=null)o[tp]+=r.n});return o}).sort(function(a,b){return b.tot-a.tot});var tp;E.opterm=L;
+    h+=card('Recolhimento por técnico',L.length+' técnicos','<div class="tbx"><table><thead><tr><th>Técnico</th><th>Base</th><th class="r">EMTA</th><th class="r">Decoder</th><th class="r">Roteador</th><th class="r">Total</th></tr></thead><tbody>'+L.map(function(r){return '<tr><td>'+opTec(r.t)+'</td><td>'+esc(r.b)+'</td><td class="r">'+int(r['EMTA'])+'</td><td class="r">'+int(r['DECODER DIGITAL'])+'</td><td class="r">'+int(r['ROTEADOR WI-FI'])+'</td><td class="r"><b>'+int(r.tot)+'</b></td></tr>'}).join('')+'</tbody></table></div>',expTools('opterm'))}
+  else if(md==='entr'){var R=opRows(O.entr),M=O.meta,mf=M['Fonte × terminais (%)']||80,mc=M['Controle × HD (%)']||88,mh=M['HDMI × HD (%)']||45;
+    var g2=opAggT(R,function(r){return r.t?r.t.key:null}),L2=Object.keys(g2).map(function(k){var o={t:g2[k][0].t,b:g2[k][0].b,dias:0,hd:0,emta:0,ctrl:0,hdmi:0,fonte:0,tot:0};g2[k].forEach(function(r){o.dias++;['hd','emta','ctrl','hdmi','fonte','tot'].forEach(function(f){o[f]+=r[f]||0})});o.pf=pc1(o.fonte,o.tot);o.pc=pc1(o.ctrl,o.hd);o.ph=pc1(o.hdmi,o.hd);return o}).sort(function(a,b){return b.tot-a.tot});E.opentr=L2;
+    var T2={hd:0,ctrl:0,hdmi:0,fonte:0,tot:0};R.forEach(function(r){Object.keys(T2).forEach(function(f){T2[f]+=r[f]||0})});var fx=function(v,m){return v==null?'':v>=m?'ok':v>=m*0.85?'wa':'no'};
+    h+='<section class="kpis k4">'+kpi('Terminais entregues em estoque',int(T2.tot),R.length+' entregas no período','lead')+kpi('Fonte × terminais',opPct(pc1(T2.fonte,T2.tot),fx(pc1(T2.fonte,T2.tot),mf)),'meta '+mf+'%')+kpi('Controle × HD',opPct(pc1(T2.ctrl,T2.hd),fx(pc1(T2.ctrl,T2.hd),mc)),'meta '+mc+'%')+kpi('HDMI × HD',opPct(pc1(T2.hdmi,T2.hd),fx(pc1(T2.hdmi,T2.hd),mh)),'meta '+mh+'%')+'</section>';
+    h+=card('Entregas por técnico e metas de acessórios','Verde: na meta. Amarelo: até 15% abaixo. Vermelho: abaixo disso.','<div class="tbx"><table><thead><tr><th>Técnico</th><th>Base</th><th class="r">Entregas</th><th class="r">HD</th><th class="r">EMTA</th><th class="r">Controle</th><th class="r">HDMI</th><th class="r">Fonte</th><th class="r">Terminais</th><th class="r">Fonte × term.</th><th class="r">Controle × HD</th><th class="r">HDMI × HD</th></tr></thead><tbody>'+
+      L2.map(function(r){return '<tr><td>'+opTec(r.t)+'</td><td>'+esc(r.b)+'</td><td class="r">'+r.dias+'</td><td class="r">'+int(r.hd)+'</td><td class="r">'+int(r.emta)+'</td><td class="r">'+int(r.ctrl)+'</td><td class="r">'+int(r.hdmi)+'</td><td class="r">'+int(r.fonte)+'</td><td class="r"><b>'+int(r.tot)+'</b></td><td class="r">'+opPct(r.pf,fx(r.pf,mf))+'</td><td class="r">'+opPct(r.pc,fx(r.pc,mc))+'</td><td class="r">'+opPct(r.ph,fx(r.ph,mh))+'</td></tr>'}).join('')+'</tbody></table></div>',expTools('opentr'))}
+  else{var A=opRows(O.aces),tps2=A.map(function(r){return r.tp}).filter(function(x,i,s){return s.indexOf(x)===i}).sort(),g3=opAggT(A,function(r){return r.t?r.t.key:null});
+    var L3=Object.keys(g3).map(function(k){var o={t:g3[k][0].t,b:g3[k][0].b,tot:0};tps2.forEach(function(x){o[x]=0});g3[k].forEach(function(r){o[r.tp]+=r.n;o.tot+=r.n});return o}).sort(function(a,b){return b.tot-a.tot});E.opaces={L:L3,tps:tps2};
+    h+=card('Acessórios recolhidos por técnico',A.reduce(function(s,r){return s+r.n},0)+' itens no período','<div class="tbx"><table><thead><tr><th>Técnico</th><th>Base</th>'+tps2.map(function(x){return '<th class="r">'+esc(title(x))+'</th>'}).join('')+'<th class="r">Total</th></tr></thead><tbody>'+L3.map(function(r){return '<tr><td>'+opTec(r.t)+'</td><td>'+esc(r.b)+'</td>'+tps2.map(function(x){return '<td class="r">'+int(r[x])+'</td>'}).join('')+'<td class="r"><b>'+int(r.tot)+'</b></td></tr>'}).join('')+'</tbody></table></div>',expTools('opaces'))}
+  return h}
+/* ---------- Combustível ---------- */
+function vOpComb(){
+  var O=S.O;if(!O.bases.length)return opEmpty();var R=O.comb.filter(function(r){var o=r.ck&&S.D.C[r.ck];return opPassB(r.b)&&opPassD(r.d)&&(!S.f.q&&!S.f.colab||(S.f.colab?r.ck===S.f.colab:nk(r.n).indexOf(nk(S.f.q))>=0||r.m===S.f.q.replace(/\D/g,'')))}),brl=function(v){return v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})};
+  var tot=R.reduce(function(s,r){return s+r.v},0),ms=R.map(function(r){return r.mes}).filter(function(m,i,s){return m&&s.indexOf(m)===i}).sort(),byM=opAggT(R,function(r){return r.mes}),byB=opAggT(R,function(r){return r.b}),aut=R.filter(function(r){return r.st==='AUTORIZADO'});
+  var g=opAggT(R,function(r){return r.m||nk(r.n)}),L=Object.keys(g).map(function(k){var rs=g[k],o=rs[0].ck&&S.D.C[rs[0].ck];return {n:rs[0].n,m:rs[0].m,ck:rs[0].ck,sit:o?o.sit:'',b:rs[0].b,q:rs.length,v:rs.reduce(function(s,r){return s+r.v},0),placa:rs[rs.length-1].placa,mot:rs[rs.length-1].mot}}).sort(function(a,b){return b.v-a.v});S._exp=S._exp||{};S._exp.opcomb=L;
+  var desl=L.filter(function(r){return r.sit==='DESLIGADO'});
+  var h='<section class="kpis k4">'+kpi('Valor no período',tot.toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0}),R.length+' lançamentos','lead')+kpi('Autorizados',int(aut.length),brl(aut.reduce(function(s,r){return s+r.v},0)))+kpi('Colaboradores',int(L.length),L.filter(function(r){return r.ck}).length+' ligados ao cadastro')+kpi('Desligados com lançamento',int(desl.length),desl.length?'conferir com o RH':'nenhum')+'</section>';
+  h+='<div class="grid2">'+card('Valor por mês','',chart(ms.map(mabr),[{name:'Valor (R$)',color:'#ed7d31',v:ms.map(function(m){return Math.round(byM[m].reduce(function(s,r){return s+r.v},0))})}]))+card('Valor por base','Clique para filtrar',hbars(Object.keys(byB).map(function(b){return {k:b,v:byB[b].reduce(function(s,r){return s+r.v},0)}}).sort(function(a,b){return b.v-a.v}),function(x){return brl(x.v)},{f:'bases'}))+'</div>';
+  h+=card('Combustível por colaborador','A situação vem do cadastro do módulo Gestão de Pessoas.','<div class="tbx"><table><thead><tr><th>Colaborador</th><th>Mat.</th><th>Situação</th><th>Base</th><th>Placa</th><th class="r">Lançamentos</th><th class="r">Valor</th><th>Último motivo</th></tr></thead><tbody>'+
+    L.map(function(r){return '<tr class="'+(r.sit==='DESLIGADO'?'hot':'')+'"><td>'+(r.ck?'<button type="button" class="lnk" data-colab="'+esc(r.ck)+'">'+esc(title(r.n))+'</button>':esc(title(r.n)))+'</td><td>'+esc(r.m)+'</td><td>'+(r.sit?sitPill(r.sit):'<span class="note">sem vínculo</span>')+'</td><td>'+esc(r.b)+'</td><td>'+esc(r.placa)+'</td><td class="r">'+r.q+'</td><td class="r"><b>'+brl(r.v)+'</b></td><td class="wrapc">'+esc(r.mot)+'</td></tr>'}).join('')+'</tbody></table></div>',expTools('opcomb'));
+  return h}
+/* ---------- Frota ---------- */
+function vOpFrota(){
+  var O=S.O;if(!O.bases.length)return opEmpty();var R=O.frota.filter(function(r){return opPassB(r.b)&&(!S.f.q&&!S.f.colab||(S.f.colab?r.ck===S.f.colab:nk(r.n).indexOf(nk(S.f.q))>=0||r.m===S.f.q.replace(/\D/g,'')))}).sort(function(a,b){return a.b.localeCompare(b.b)||a.n.localeCompare(b.n)});S._exp=S._exp||{};S._exp.opfrota=R;
+  var desl=R.filter(function(r){var o=r.ck&&S.D.C[r.ck];return o&&o.sit==='DESLIGADO'}),sem=R.filter(function(r){return !r.ck});
+  var h='<section class="kpis k4">'+kpi('Veículos vinculados',int(R.length),'relação de placas do ERP Operacional','lead')+kpi('Ligados ao cadastro',int(R.length-sem.length),'mesma matrícula ou nome')+kpi('Desligados com veículo',int(desl.length),desl.length?'devolver ou remanejar':'nenhum')+kpi('Sem vínculo no cadastro',int(sem.length),'conferir matrícula')+'</section>';
+  h+=card('Relação de placas','Cruzada com o cadastro de colaboradores: situação, função e base de Gestão de Pessoas.','<div class="tbx"><table><thead><tr><th>Colaborador</th><th>Mat.</th><th>Login</th><th>Placa</th><th>Base (operacional)</th><th>Base (pessoas)</th><th>Função</th><th>Situação</th></tr></thead><tbody>'+
+    R.map(function(r){var o=r.ck&&S.D.C[r.ck];return '<tr class="'+(o&&o.sit==='DESLIGADO'?'hot':'')+'"><td>'+(o?'<button type="button" class="lnk" data-colab="'+esc(r.ck)+'">'+esc(title(r.n))+'</button>':esc(title(r.n)))+'</td><td>'+esc(r.m)+'</td><td>'+esc(r.login)+'</td><td><b>'+esc(r.placa)+'</b></td><td>'+esc(r.b)+'</td><td>'+(o?esc(o.base)+(o.base!==r.b&&!(r.b==='BASE INTERIOR')?' <span class="st wa">diferente</span>':''):'—')+'</td><td>'+(o?esc(title(o.fu||'')):'—')+'</td><td>'+(o?sitPill(o.sit):'<span class="note">sem vínculo</span>')+'</td></tr>'}).join('')+'</tbody></table></div>',expTools('opfrota'));
+  return h}
+/* ---------- ficha do colaborador: seção operacional ---------- */
+function opColabSec(o){if(!S.O||!S.O.bases.length)return '';var O=S.O,ts=Object.keys(O.techs).map(function(k){return O.techs[k]}).filter(function(t){return t.ck===o.k});
+  var cop=O.cop.filter(function(r){return r.t&&r.t.ck===o.k&&opPassD(r.d)}),x=opProd(cop),term=O.term.filter(function(r){return r.t&&r.t.ck===o.k&&opPassM(r.m)}).reduce(function(s,r){return s+r.n},0),comb=O.comb.filter(function(r){return r.ck===o.k&&opPassD(r.d)}),fr=O.frota.filter(function(r){return r.ck===o.k});
+  if(!ts.length&&!comb.length&&!fr.length)return '';
+  return '<div class="dsec"><h3>Operacional'+(hasPer()?' · '+esc(perTxt()):'')+'</h3><div class="dk"><div><span class="note">OS (TOA)</span><b>'+int(x.tot)+'</b></div><div><span class="note">Produtividade</span><b>'+(x.pc==null?'—':pct(x.pc))+'</b></div><div><span class="note">Terminais recolhidos</span><b>'+int(term)+'</b></div><div><span class="note">Combustível</span><b>'+comb.reduce(function(s,r){return s+r.v},0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})+'</b></div></div>'+
+    '<p class="note" style="margin:8px 0 0">'+(ts.length?'Login: '+esc(ts.map(function(t){return t.login}).filter(Boolean).join(', ')||'—')+' · ':'')+(fr.length?'Placa: <b>'+esc(fr.map(function(r){return r.placa}).join(', '))+'</b>':'Sem veículo na relação de placas')+'</p></div>'}
+/* ---------- importação do backup operacional ---------- */
+function opImport(){
+  modal('Importar backup operacional','Operacional','<p style="margin:0">Escolha o arquivo de backup do ERP Operacional (Backup_ERP_Operacional_AAAA-MM-DD.xlsx). O ERP lê todas as abas pelo cabeçalho, separa os dados por base e substitui a importação operacional anterior. Os dados de Gestão de Pessoas não são alterados.</p><label class="drop" style="margin-top:4px"><strong>Selecionar arquivo .xlsx</strong><span id="opFn">nenhum arquivo escolhido</span><input type="file" id="opFile" accept=".xlsx,.xls" hidden></label><div id="opMsg"></div>','Importar',
+    async function(){var f=$('#opFile').files[0];if(!f){var x=new Error('x');x.uMsg='Escolha o arquivo de backup.';throw x}if(typeof XLSX==='undefined'){var y=new Error('x');y.uMsg='O leitor de planilhas não carregou. Recarregue a página.';throw y}
+      var msg=function(t){$('#opMsg').innerHTML='<div class="okmsg">'+esc(t)+'</div>'},ok=$('#mok');ok.textContent='Lendo o arquivo…';
+      var buf=await f.arrayBuffer();await new Promise(function(r){setTimeout(r,30)});var wb=XLSX.read(buf,{type:'array',cellDates:true});
+      var sheets=wb.SheetNames.map(function(n){return {name:n,rows:XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null})}});
+      ok.textContent='Separando por base…';await new Promise(function(r){setTimeout(r,30)});var res=OpAgg.build(sheets),ids=Object.keys(res.docs);
+      if(!ids.some(function(i){return i.indexOf('b_')===0})){var z=new Error('x');z.uMsg='Nenhuma aba operacional reconhecida neste arquivo.';throw z}
+      var now=new Date().toISOString();res.docs.config.importadoEm=now;res.docs.config.por=myName();res.docs.config.arquivo=f.name;res.docs.config.abas=res.abas;
+      for(var i=0;i<ids.length;i++){ok.textContent='Gravando '+(i+1)+' de '+ids.length+'…';await S.db.doc('op/'+ids[i]).set(res.docs[ids[i]])}
+      var old=Object.keys(S.opd||{}).filter(function(id){return ids.indexOf(id)<0});for(var j=0;j<old.length;j++){try{await S.db.doc('op/'+old[j]).delete()}catch(e){}}
+      audLog({acao:'Importação operacional',det:f.name+': '+res.abas.filter(function(a){return a.linhas}).map(function(a){return a.aba+' ('+a.linhas+')'}).join(', ')});
+      toast('Backup operacional importado: '+(ids.length-2)+' bases','ok')});
+  var fi=$('#opFile');fi.onchange=function(){$('#opFn').textContent=fi.files[0]?fi.files[0].name+' · '+(fi.files[0].size/1048576).toFixed(1).replace('.',',')+' MB':'nenhum arquivo escolhido'}}
+document.addEventListener('click',function(e){var b=e.target.closest('[data-opm]');if(b){S.ui.opPm=b.dataset.opm;render();return}b=e.target.closest('[data-opa]');if(b){S.ui.opAm=b.dataset.opa;render();return}
+  b=e.target.closest('[data-mod]');if(b){var m=b.dataset.mod;if(m===modOf(S.view))return;S.mod=m;try{localStorage.setItem('erp_mod',m)}catch(x){}setView(m==='op'?'op-painel':'painel');return}
+  if(e.target.closest('#btnOpImp'))opImport()});
+
 /* ---------- modal genérico ---------- */
 function closeLayer(){$('#layer').innerHTML=''}
 function modal(t,eb,body,okTxt,fn){
@@ -1994,6 +2239,13 @@ function expData(id){
   if(id==='batidas')return {t:'Batidas de ponto · '+dbr(E.batDia||''),f:'batidas_'+(E.batDia||''),land:true,head:['Matrícula','Colaborador','Base','Entrada','Saída intervalo','Retorno','Saída','Outras','Horas','Situação','Ocorrência','Presença no ERP','Divergência'],body:(E.batidas||[]).map(function(r){var b=r.pun.map(function(x){return x.slice(0,5)});return [r.m,title(r.n),r.base,b[0]||'',b[1]||'',b[2]||'',b[3]||'',b.slice(4).join(' '),r.hrs?hm(r.hrs):'',BST[r.st][1],r.ot,r.pc?(CODE[r.pc]?CODE[r.pc].l:r.pc):'',r.dv]})};
   if(id==='auditoria')return {t:'Auditoria de alterações',f:'auditoria',land:true,head:['Data e hora','Usuário','Tipo','Matrícula','Colaborador','Base','Alteração'],body:(E.auditoria||[]).map(function(r){return [r.t?new Date(r.t).toLocaleString('pt-BR'):'',r.quem,r.tipo,r.m,r.n,r.base,r.det]})};
   if(id==='ferias')return {t:'Férias · período aquisitivo próximo ao vencimento',f:'ferias',land:true,head:['Matrícula','Nome','Base','Admissão','Anos','Início período','Fim período','Limite concessão','Dias','Férias lançadas'],body:(E.ferias||[]).map(function(r){var f=r.f;return [r.o.m,r.o.n,r.o.base,dbr(r.o.cad.adm),f.anos,dbr(f.ini),dbr(f.fim),f.anos>=1?dbr(f.lim):'',f.dias,f.fer]})};
+  if(id==='opprod')return {t:'Produtividade COP por técnico',f:'produtividade_cop',land:true,head:['Técnico','Login','Base','OS','Produtivas','Improdutivas','Expurgo','% Prod.','Agend. Tel %','Safra %','Desc. Opção %','Desc. I %','Dias com OS','Dias presentes','Faltas','OS por dia'],body:(E.opprod||[]).map(function(r){var f=function(v){return v==null?'':+v.toFixed(1)};return [title(r.t.n),r.t.login,r.b,r.x.tot,r.x.p,r.x.i,r.x.e,f(r.x.pc),f(r.ag),f(r.sa),f(r.dop),f(r.di),r.dias,r.pres?r.pres.p:'',r.pres?r.pres.f:'',r.dias?+(r.x.tot/r.dias).toFixed(1):'']})};
+  if(id==='opcod')return {t:'Códigos de baixa',f:'codigos_baixa',head:['Código','Descrição','Classificação','OS'],body:(E.opcod||[]).map(function(r){return [r.k,r.d,r.c,r.n]})};
+  if(id==='opterm')return {t:'Terminais recolhidos por técnico',f:'terminais_recolhidos',head:['Técnico','Login','Base','EMTA','Decoder','Roteador','Total'],body:(E.opterm||[]).map(function(r){return [title(r.t.n),r.t.login,r.b,r['EMTA'],r['DECODER DIGITAL'],r['ROTEADOR WI-FI'],r.tot]})};
+  if(id==='opentr')return {t:'Entregas por técnico e metas',f:'entregas_metas',land:true,head:['Técnico','Base','Entregas','HD','EMTA','Controle','HDMI','Fonte','Terminais','Fonte × term. %','Controle × HD %','HDMI × HD %'],body:(E.opentr||[]).map(function(r){var f=function(v){return v==null?'':+v.toFixed(1)};return [title(r.t.n),r.b,r.dias,r.hd,r.emta,r.ctrl,r.hdmi,r.fonte,r.tot,f(r.pf),f(r.pc),f(r.ph)]})};
+  if(id==='opaces'){var A=E.opaces||{L:[],tps:[]};return {t:'Acessórios recolhidos por técnico',f:'acessorios',land:true,head:['Técnico','Base'].concat(A.tps.map(title)).concat(['Total']),body:A.L.map(function(r){return [title(r.t.n),r.b].concat(A.tps.map(function(x){return r[x]})).concat([r.tot])})}}
+  if(id==='opcomb')return {t:'Combustível por colaborador',f:'combustivel',head:['Colaborador','Matrícula','Situação','Base','Placa','Lançamentos','Valor (R$)','Último motivo'],body:(E.opcomb||[]).map(function(r){return [title(r.n),r.m,r.sit||'sem vínculo',r.b,r.placa,r.q,+r.v.toFixed(2),r.mot]})};
+  if(id==='opfrota')return {t:'Relação de placas',f:'frota',head:['Colaborador','Matrícula','Login','Placa','Base (operacional)','Base (pessoas)','Situação'],body:(E.opfrota||[]).map(function(r){var o=r.ck&&S.D.C[r.ck];return [title(r.n),r.m,r.login,r.placa,r.b,o?o.base:'',o?o.sit:'sem vínculo']})};
   if(id==='ferprog')return {t:'Programação de férias',f:'programacao_ferias',land:true,head:['Nº','Colaborador','Matrícula','Base','Início','Último dia','Dias','Abono','Adiant. 13º','Limite de concessão','Status','Solicitante','Aprovação'],body:(E.ferprog||[]).map(function(f){return [f.num,title(f.n),f.m,f.base,dbr(f.ini),dbr(f.fim),f.dias,f.abono?'Sim':'Não',f.adiant13?'Sim':'Não',f.aquis?dbr(f.aquis.lim):'',FST[fSt(f)][1],f.solic&&f.solic.nome||'',f.aprov&&f.aprov.por?f.aprov.por+' em '+dbr((f.aprov.em||'').slice(0,10)):'']})};
   if(id==='fersaidas')return {t:'Colaboradores que já saíram de férias',f:'ferias_realizadas',head:['Colaborador','Matrícula','Base','Início','Último dia','Dias','Situação','Origem'],body:(E.fersaidas||[]).map(function(r){return [title(r.o.n),r.o.m,r.o.base,dbr(r.ini),dbr(r.fimProg||r.fim),r.fimProg?fDias(r.ini,r.fimProg):r.dias,r.st,r.orig+(r.prog?' · '+r.prog:'')]})};
   if(id==='vagas')return {t:'Solicitações de vagas · SLA '+vSla()+' dias',f:'vagas',land:true,head:['Nº','Solicitada em','Base','Região','Cargo','Qtd','Motivo','Substitui','Solicitante','Status','Aprovada em','Dias em aberto','SLA','Uniforme','Calçado','Previsão ETN','Última observação'],body:(E.vagas||[]).map(function(v){var d=vDias(v);return [v.num,dbr((v.criadoEm||'').slice(0,10)),v.base,v.regiao||'',title(v.cargo),v.qtd||1,v.motivo,v.subst||'',v.solic&&v.solic.nome||'',(VSTL[v.status]||[0,v.status])[1],v.aprov&&v.aprov.st==='aprovada'?dbr(v.aprov.em.slice(0,10)):'',d==null?'':d,vSlaSt(v)[0],v.comp&&v.comp.uni||'',v.comp&&v.comp.calc||'',v.comp&&v.comp.etn?dbr(v.comp.etn):'',vLastObs(v)]})};
@@ -2042,6 +2294,7 @@ async function init(){
   S.db.collection('lanc').onSnapshot(function(snap){var l={};snap.docs.forEach(function(d){if(d.exists)l[d.id]=d.data()});S.lanc=l;S.ld.lanc=true;done()},lost);
   S.db.doc('acessos/lista').onSnapshot(function(d){S.acc=d.exists?d.data():{users:[]};S.ld.acc=true;done()},lost);
   S.db.collection('solicitacoes').onSnapshot(function(snap){var r={};snap.docs.forEach(function(d){if(d.exists)r[d.id]=d.data()});S.reqs=r;if(S.ld.base&&S.ld.acc&&S.ld.lanc&&(!S.role||S.view==='usuarios'))render()},function(){});
+  if(opOn())S.db.collection('op').onSnapshot(function(snap){var r={};snap.docs.forEach(function(d){if(d.exists)r[d.id]=d.data()});S.opd=r;S._opStale=true;if(S.D&&S.role&&S.mod==='op')render()},function(){});
   if(ferOn())S.db.collection('ferias').onSnapshot(function(snap){var r={};snap.docs.forEach(function(d){if(d.exists)r[d.id]=d.data()});S.fer=r;if(S.D&&S.role&&S.view==='ferias')render()},function(){});
   if(vagasOn())S.db.collection('vagas').onSnapshot(function(snap){var r={};snap.docs.forEach(function(d){if(d.exists)r[d.id]=d.data()});S.vcfg=r.config||null;S.vagas=r;if(S.D&&S.role&&S.view==='vagas')render()},function(){});
   S.db.doc('info/importacao').onSnapshot(function(d){S.info=d.exists?d.data():null;drawHero()},function(){});
