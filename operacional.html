@@ -778,7 +778,7 @@ function drawRole(){
   $('#btnImport').hidden=!(can('import')||can('importAlmox'));$('#btnBkp').hidden=!(can('import')||can('importAlmox')||can('users'));
   var lo=$('#codeOut');if(r&&r.viaCode&&!lo){var a=document.createElement('button');a.type='button';a.className='linkb';a.id='codeOut';a.textContent='Sair (esquecer o código neste navegador)';a.onclick=function(){lsSet('erpop_codigo','');S._memCode='';S.role=resolveRole();drawRole();render()};el.appendChild(a)}else if((!r||!r.viaCode)&&lo)lo.remove()}
 function drawTabs(){var t=$('#tabs');if(!S.role){t.hidden=true;return}t.hidden=false;
-  t.innerHTML=VIEWS.filter(function(v){return v[0]!=='usuarios'||can('users')}).map(function(v){return '<button type="button" data-view="'+v[0]+'" class="'+(S.view===v[0]?'on':'')+'">'+v[1]+'</button>'}).join('')}
+  t.innerHTML=VIEWS.filter(function(v){return (v[0]!=='usuarios'||can('users'))&&(v[0]!=='importacoes'||can('import')||can('importAlmox'))}).map(function(v){return '<button type="button" data-view="'+v[0]+'" class="'+(S.view===v[0]?'on':'')+'">'+v[1]+'</button>'}).join('')}
 function drawSide(){
   if(!S.D||!S.role){$$('.sec.fx').forEach(function(s){s.hidden=true});return}
   $$('.sec.fx').forEach(function(s){s.hidden=false});
@@ -856,7 +856,7 @@ function vAlmox(){
   var h=subtabs('almox',[['consolidado','Painel de acessórios × terminais'],['dia','Entregues no dia (fechamento)'],['terminais','Terminais por serial'],['acessorios','Lançamentos de acessórios']]);
   var s=S.ui.sub.almox;
   if(s==='consolidado')h+=vAlmoxCons();else if(s==='dia')h+=vAlmoxDia();else if(s==='terminais')h+=vAlmoxTerm();else h+=vAlmoxAcc();
-  if(!can('importAlmox'))h+='<p class="note">Somente o Master e os responsáveis de almoxarifado podem importar as planilhas do almoxarifado.</p>';
+  if(!can('importAlmox')&&can('import'))h+='<p class="note">Somente o Master e os responsáveis de almoxarifado podem importar as planilhas do almoxarifado.</p>';
   return h}
 function vAlmoxCons(){
   var A=S.D.al,G=accAgg(),T=G.T,h='';
@@ -1218,11 +1218,11 @@ function vSolic(){
     '<label>Placa<input type="text" name="p" value="'+esc(v.p||'')+'" required></label>'+
     '<label>Valor (R$)<input type="number" name="v" min="1" step="0.01" value="'+esc(v.v||'')+'" required></label>'+
     '<label>Data<input type="date" name="d" value="'+esc(v.d||todayISO())+'" required></label>'+
-    '<label style="grid-column:span 2">Motivo<input type="text" name="mo" value="'+esc(v.mo||'')+'" placeholder="Ex.: deslocamento longo, rota extensa"></label></div>'+
+    '<label style="grid-column:span 2">Motivo<input type="text" name="mo" value="'+esc(v.mo||'')+'" placeholder="Ex.: deslocamento longo, rota extensa"></label>'+'<label>KM do odômetro<input type="number" name="km" min="0" step="1" value="'+esc(v.km||'')+'" placeholder="Ex.: 45230"></label>'+'<div style="grid-column:span 3"><span style="display:block;font-size:12px;font-weight:600;margin-bottom:6px">Foto do odômetro <span class="note">(obrigatória)</span></span>'+(S.ui.cfFoto?'<div style="display:flex;gap:12px;align-items:center"><img src="'+S.ui.cfFoto+'" alt="Foto do odômetro" style="height:90px;border-radius:8px;border:1px solid var(--line,#333)"><div><span class="st ok">Foto anexada</span><br><label class="btn xs" style="margin-top:6px;display:inline-block;cursor:pointer">Trocar foto<input type="file" id="cfFoto" accept="image/*" capture="environment" hidden></label> <button type="button" class="btn xs" data-act="cfFotoDel">Remover</button></div></div>':'<label class="btn sm" style="display:inline-block;cursor:pointer">Tirar ou anexar foto<input type="file" id="cfFoto" accept="image/*" capture="environment" hidden></label> <span class="note">No celular abre a câmera; no computador, escolha a imagem.</span>')+'</div></div>'+
     '<div class="mfoot" style="margin-top:12px"><span class="note" style="margin-right:auto">Técnico não aparece? Cadastre em <b>Colaboradores da base</b>.</span><button type="submit" class="btn red">Enviar solicitação</button></div></form>';
   var rows=Object.keys(S.comb).map(function(id){var q=Object.assign({id:id},S.comb[id]);return q}).filter(function(q){return fB(q.b)&&fP(q.d)&&fT(q.tec||'','')});
   var pend=rows.filter(function(q){return q.st==='SOLICITADO'}).length;
-  h+=card('Solicitações registradas no ERP',pend?pend+' aguardando aprovação.':'Nenhuma pendente.',table('sol',[{k:'d',l:'Data',f:function(r){return dbr(r.d)},x:function(r){return dbr(r.d)}},{k:'b',l:'Base',f:function(r){return esc(title(r.b))}},{k:'tec',l:'Técnico',f:function(r){return esc(title(r.tec))}},{k:'m',l:'Matrícula'},{k:'p',l:'Placa'},{k:'pj',l:'Projeto'},{k:'v',l:'Valor',r:true,f:function(r){return brl(r.v)},x:function(r){return +r.v}},{k:'co',l:'Coordenador',f:function(r){return esc(title(r.co))}},{k:'ger',l:'Gerente',f:function(r){return esc(title(r.ger))}},{k:'mo',l:'Motivo',w:true},{k:'st',l:'Status',f:function(r){return '<span class="st '+(r.st==='AUTORIZADO'?'ok':r.st==='RECUSADO'?'no':'wa')+'">'+esc(r.st)+'</span>'+(r.apN?'<br><span class="note">'+esc(r.apN)+'</span>':'')},x:function(r){return r.st}},{k:'porNome',l:'Solicitado por'},{k:'id',l:'',f:function(r){var b='';if(r.st==='SOLICITADO'&&can('aprovar'))b+='<button type="button" class="btn xs" data-act="aprov" data-id="'+esc(r.id)+'" data-v="AUTORIZADO">Autorizar</button> <button type="button" class="btn xs" data-act="aprov" data-id="'+esc(r.id)+'" data-v="RECUSADO">Recusar</button> ';
+  h+=card('Solicitações registradas no ERP',pend?pend+' aguardando aprovação.':'Nenhuma pendente.',table('sol',[{k:'d',l:'Data',f:function(r){return dbr(r.d)},x:function(r){return dbr(r.d)}},{k:'b',l:'Base',f:function(r){return esc(title(r.b))}},{k:'tec',l:'Técnico',f:function(r){return esc(title(r.tec))}},{k:'m',l:'Matrícula'},{k:'p',l:'Placa'},{k:'pj',l:'Projeto'},{k:'v',l:'Valor',r:true,f:function(r){return brl(r.v)},x:function(r){return +r.v}},{k:'co',l:'Coordenador',f:function(r){return esc(title(r.co))}},{k:'ger',l:'Gerente',f:function(r){return esc(title(r.ger))}},{k:'mo',l:'Motivo',w:true},{k:'km',l:'KM',r:true},{k:'foto',l:'Odômetro',f:function(r){return r.foto?'<button type="button" class="btn xs" data-act="verFoto" data-id="'+esc(r.id)+'">Ver foto</button>':'<span class="note">—</span>'},x:function(r){return r.foto?'Sim':'Não'}},{k:'st',l:'Status',f:function(r){return '<span class="st '+(r.st==='AUTORIZADO'?'ok':r.st==='RECUSADO'?'no':'wa')+'">'+esc(r.st)+'</span>'+(r.apN?'<br><span class="note">'+esc(r.apN)+'</span>':'')},x:function(r){return r.st}},{k:'porNome',l:'Solicitado por'},{k:'id',l:'',f:function(r){var b='';if(r.st==='SOLICITADO'&&can('aprovar'))b+='<button type="button" class="btn xs" data-act="aprov" data-id="'+esc(r.id)+'" data-v="AUTORIZADO">Autorizar</button> <button type="button" class="btn xs" data-act="aprov" data-id="'+esc(r.id)+'" data-v="RECUSADO">Recusar</button> ';
       if((r.st==='SOLICITADO'&&S.me&&r.por===S.me.id)||can('users'))b+='<button type="button" class="btn xs" data-act="delSol" data-id="'+esc(r.id)+'">Excluir</button>';return b},x:function(){return ''}}],rows,{sort:{k:'d',d:-1},ps:25,title:'Solicitações de combustível · '+perTxt()}),{id:'sol'});
   return h}
 function combFilt(){var q=S.ui.q,mm=q.cm||'acum',co=q.cco||'',ref=(SEED&&SEED.combRef)||todayISO();
@@ -1310,7 +1310,7 @@ function render(){
   S.role=resolveRole();drawRole();
   if(!S.role){$('#tabs').hidden=true;drawSide();drawHero();$('#view').innerHTML=noAccess();bindNoAccess();return}
   if(S.dirty||!S.D)build();
-  if(S.view==='usuarios'&&!can('users'))S.view='painel';
+  if(S.view==='usuarios'&&!can('users'))S.view='painel';if(S.view==='importacoes'&&!(can('import')||can('importAlmox')))S.view='painel';
   drawTabs();drawSide();drawHero();S.exp={};
   var y=window.scrollY,h;
   try{h=(VFN[S.view]||vPainel)()}catch(e){try{console.error(e)}catch(x){}h=emptyBox('Não foi possível montar esta tela',esc((e&&e.message)||String(e)))}
@@ -1342,10 +1342,11 @@ async function saveItem(f){var v=formVals(f),e=S.ui.it||{},id=e.id||uid();if(!e.
   var doc={cod:txt(v.cod).toUpperCase(),desc:txt(v.desc).toUpperCase(),cat:v.cat,tam:txt(v.tam).toUpperCase(),un:txt(v.un).toUpperCase()||'UN',min:+v.min||0,ativo:v.ativo!=='0',em:new Date().toISOString(),porNome:myName()};
   try{await put('estitens/'+id,doc);audLog(e.id?'Estoque · item alterado':'Estoque · item cadastrado',doc.cod+' · '+doc.desc);S.ui.it=null;toast('Item salvo','ok')}catch(x){toast(errMsg(x))}}
 async function saveComb(f){var v=formVals(f);if(!v.b||!inScope(v.b)){toast('Escolha uma base do seu perfil.');return}
+  if(!S.ui.cfFoto){toast('Anexe a foto do odômetro.');return}
   var c=S.D.colab.filter(function(x){return x.ck===v.tc})[0];if(!c){toast('Escolha o técnico.');return}
   var val=+v.v;if(!(val>0)){toast('Informe o valor.');return}
-  var doc={d:v.d,b:v.b,co:txt(v.co).toUpperCase(),ger:txt(v.ger).toUpperCase(),pj:v.pj,tc:c.ck,tec:c.n,m:mat(v.m)||c.m||'',p:plate(v.p)||c.p||'',v:Math.round(val*100)/100,mo:txt(v.mo).toUpperCase(),st:'SOLICITADO',por:(S.me&&S.me.id)||'',porNome:myName(),em:new Date().toISOString()};
-  try{await put('comb/'+uid(),doc);audLog('Combustível · solicitação',doc.tec+' · '+doc.p+' · '+brl(doc.v)+' · '+doc.pj,doc.b);S.ui.cf={b:v.b,d:v.d,pj:v.pj,co:doc.co,ger:doc.ger};toast('Solicitação enviada','ok')}catch(e){toast(errMsg(e))}}
+  var doc={d:v.d,b:v.b,co:txt(v.co).toUpperCase(),ger:txt(v.ger).toUpperCase(),pj:v.pj,tc:c.ck,tec:c.n,m:mat(v.m)||c.m||'',p:plate(v.p)||c.p||'',v:Math.round(val*100)/100,mo:txt(v.mo).toUpperCase(),km:v.km?String(Math.round(+v.km)):'',foto:true,st:'SOLICITADO',por:(S.me&&S.me.id)||'',porNome:myName(),em:new Date().toISOString()};
+  var cid=uid();try{await put('combfoto/'+cid,{f:S.ui.cfFoto,b:v.b,em:doc.em,por:doc.por});await put('comb/'+cid,doc);S.ui.cfFoto=null;audLog('Combustível · solicitação',doc.tec+' · '+doc.p+' · '+brl(doc.v)+' · '+doc.pj,doc.b);S.ui.cf={b:v.b,d:v.d,pj:v.pj,co:doc.co,ger:doc.ger};toast('Solicitação enviada','ok')}catch(e){toast(errMsg(e))}}
 async function saveColab(f){var v=formVals(f),e=S.ui.edit;if(!inScope(v.b)){toast('Base fora do seu perfil.');return}
   var nf={n:txt(v.n).toUpperCase(),m:mat(v.m),l:txt(v.l).toUpperCase(),p:plate(v.p),b:v.b,s:v.s||'ATIVO'};if(!nf.n||!nf.p){toast('Nome e placa são obrigatórios.');return}
   var ck=e?e.ck:colabKey(nf);if(!e&&S.D.colab.some(function(c){return c.ck===ck&&!c.del})){toast('Já existe colaborador com essa matrícula ou placa.');return}
@@ -1479,7 +1480,7 @@ function parseSheet(sh,ref){
   return out}
 function parseCSV(text){var lines=text.replace(/\r/g,'').split('\n').filter(function(l){return l.trim()});if(!lines.length)return [];var dl=(lines[0].split(';').length>=lines[0].split(',').length)?';':',';
   return lines.map(function(l){var out=[],cur='',q=false;for(var i=0;i<l.length;i++){var c=l[i];if(c==='"'){if(q&&l[i+1]==='"'){cur+='"';i++}else q=!q}else if(c===dl&&!q){out.push(cur);cur=''}else cur+=c}out.push(cur);return out})}
-function openImport(){imp={fech:true,ref:todayISO()};drawImport()}
+function openImport(){if(!(can('import')||can('importAlmox')))return;imp={fech:true,ref:todayISO()};drawImport()}
 function closeLayer(){$('#layer').innerHTML='';imp=null}
 function drawImport(){
   var h='<div class="ovl" id="iov"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="impT"><div class="mh"><div><h2 id="impT">Importar planilha</h2><p>O ERP reconhece cada aba pelo cabeçalho: terminais (SERIAL), acessórios, analítico do COP, combustível e relação de placas.</p></div><button type="button" class="x" id="iclose" aria-label="Fechar">'+IC.x+'</button></div><div class="mb">';
@@ -1525,6 +1526,14 @@ async function runImport(){
   }catch(e){imp.busy=false;imp.err=errMsg(e);drawImport()}}
 async function delImport(id){var x=S.impIdx[id];if(!x||!can('delImport'))return;if(!confirmBox('Desfazer a importação “'+(x.arquivo||'')+'”? Os dados desse arquivo deixam de valer no ERP.',async function(){
   try{var parts=Object.keys(S.imp).filter(function(k){return S.imp[k]&&S.imp[k].imp===id});for(var i=0;i<parts.length;i++)await S.db.doc('imp/'+parts[i]).delete();await S.db.doc('importacoes/'+id).delete();audLog('Importação desfeita',(x.arquivo||'')+' · '+(TIPO_IMP[x.tipo]||x.tipo));toast('Importação desfeita','ok')}catch(e){toast(errMsg(e))}}))return}
+async function verFoto(id){var q=S.comb[id];if(!q||!inScope(q.b))return;
+  $('#layer').innerHTML='<div class="ovl" id="fov"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="fovT" style="max-width:760px"><div class="mh"><div><h2 id="fovT">Foto do odômetro</h2><p>'+esc(title(q.tec))+' · '+esc(q.p||'')+' · '+dbr(q.d)+(q.km?' · KM '+esc(q.km):'')+' · '+brl(q.v)+'</p></div><button type="button" class="x" id="fclose" aria-label="Fechar">'+IC.x+'</button></div><div class="mb" id="fbody"><p class="note">Carregando a foto…</p></div></div></div>';
+  var cl=function(){$('#layer').innerHTML=''};$('#fclose').onclick=cl;$('#fov').onclick=function(e){if(e.target.id==='fov')cl()};
+  try{var d=await S.db.doc('combfoto/'+id).get(),fb=$('#fbody');if(!fb)return;var u=d.exists&&d.data().f;
+    fb.innerHTML=(u&&/^data:image\//.test(u))?'<img src="'+u+'" alt="Foto do odômetro" style="display:block;max-width:100%;max-height:70vh;margin:0 auto;border-radius:8px"><div class="mfoot"><a class="btn sm" href="'+u+'" download="odometro_'+esc((q.p||'placa').replace(/[^A-Z0-9]/gi,''))+'_'+q.d+'.jpg">Baixar foto</a></div>':'<p class="note">Foto não encontrada.</p>'}catch(e){var fb2=$('#fbody');if(fb2)fb2.innerHTML='<p class="note">'+esc(errMsg(e))+'</p>'}}
+function fotoComprime(file){return new Promise(function(ok,ko){var fr=new FileReader();fr.onerror=function(){ko(new Error('Não foi possível ler a imagem.'))};fr.onload=function(){var im=new Image();im.onerror=function(){ko(new Error('Arquivo não é uma imagem válida.'))};im.onload=function(){var M=1280,w=im.naturalWidth,h=im.naturalHeight,r=Math.min(1,M/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*r);c.height=Math.round(h*r);c.getContext('2d').drawImage(im,0,0,c.width,c.height);var q=0.7,u=c.toDataURL('image/jpeg',q);while(u.length>350000&&q>0.35){q-=0.1;u=c.toDataURL('image/jpeg',q)}ok(u)};im.src=fr.result};fr.readAsDataURL(file)})}
+document.addEventListener('change',async function(e){var t=e.target;if(!t||t.id!=='cfFoto'||!t.files||!t.files[0])return;var fc=t.form;if(fc)S.ui.cf=formVals(fc);
+  try{toast('Preparando a foto…',true);S.ui.cfFoto=await fotoComprime(t.files[0]);toast('Foto anexada','ok');render()}catch(x){toast(x.message||'Não foi possível usar a foto.')}});
 function confirmBox(msg,fn){$('#layer').innerHTML='<div class="ovl" id="cov"><div class="modal" role="alertdialog" aria-modal="true" style="max-width:460px"><div class="mh"><h2>Confirmar</h2></div><div class="mb"><p style="margin:0">'+esc(msg)+'</p><div class="mfoot"><button type="button" class="btn" id="cno">Cancelar</button><button type="button" class="btn red" id="cyes">Confirmar</button></div></div></div></div>';
   $('#cno').onclick=function(){$('#layer').innerHTML=''};$('#cyes').onclick=function(){$('#layer').innerHTML='';fn()};return true}
 
@@ -1560,8 +1569,10 @@ async function act(a,d,t){
   if(a==='itEdit'){S.ui.it=Object.assign({id:d.id},S.items[d.id]);render();window.scrollTo(0,0);return}
   if(a==='itNovo'){S.ui.it=null;render();return}
   if(a==='delMov'){confirmBox('Excluir este lançamento de estoque?',async function(){var m=S.mov[d.id];try{await S.db.doc('estmov/'+d.id).delete();audLog('Estoque · lançamento excluído',(m&&m.tipo)+' · '+((S.items[m&&m.item]||{}).desc||'')+' · '+(m&&m.qtd),m&&m.b);toast('Lançamento excluído','ok')}catch(e){toast(errMsg(e))}});return}
+  if(a==='verFoto'){verFoto(d.id);return}
+  if(a==='cfFotoDel'){S.ui.cfFoto=null;var fc=$('#fComb');if(fc)S.ui.cf=formVals(fc);render();return}
   if(a==='aprov'){var q=S.comb[d.id];if(!q||!can('aprovar'))return;try{await S.db.doc('comb/'+d.id).set(Object.assign({},q,{st:d.v,apN:myName(),apEm:new Date().toISOString()}));audLog('Combustível · '+(d.v==='AUTORIZADO'?'autorizado':'recusado'),q.tec+' · '+brl(q.v),q.b);toast(d.v==='AUTORIZADO'?'Solicitação autorizada':'Solicitação recusada','ok')}catch(e){toast(errMsg(e))}return}
-  if(a==='delSol'){var q2=S.comb[d.id];confirmBox('Excluir a solicitação de '+title(q2&&q2.tec)+'?',async function(){try{await S.db.doc('comb/'+d.id).delete();audLog('Combustível · solicitação excluída',(q2&&q2.tec)+' · '+brl(q2&&q2.v),q2&&q2.b);toast('Solicitação excluída','ok')}catch(e){toast(errMsg(e))}});return}
+  if(a==='delSol'){var q2=S.comb[d.id];confirmBox('Excluir a solicitação de '+title(q2&&q2.tec)+'?',async function(){try{await S.db.doc('comb/'+d.id).delete();if(q2&&q2.foto){try{await S.db.doc('combfoto/'+d.id).delete()}catch(x){}}audLog('Combustível · solicitação excluída',(q2&&q2.tec)+' · '+brl(q2&&q2.v),q2&&q2.b);toast('Solicitação excluída','ok')}catch(e){toast(errMsg(e))}});return}
   if(a==='colEdit'){S.ui.edit=S.D.colab.filter(function(c){return c.ck===d.id})[0]||null;render();window.scrollTo(0,0);return}
   if(a==='colNovo'){S.ui.edit=null;render();return}
   if(a==='colDel'){var c=S.D.colab.filter(function(x){return x.ck===d.id})[0];if(!c||!inScope(c.b))return;confirmBox('Excluir '+title(c.n)+' da '+title(c.b)+'? Ele deixa de aparecer nas solicitações de combustível.',async function(){try{await put('frotacolab/'+sid(c.ck),{ck:c.ck,del:true,f:{n:c.n,b:c.b},em:new Date().toISOString(),por:(S.me&&S.me.id)||'',porNome:myName()});audLog('Frota · colaborador excluído',c.n+' · '+c.p,c.b);toast('Colaborador excluído','ok')}catch(e){toast(errMsg(e))}});return}
