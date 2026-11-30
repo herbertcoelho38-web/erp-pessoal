@@ -738,14 +738,20 @@ function hbars(items,o){o=o||{};var mx=Math.max.apply(null,items.map(function(x)
   return '<div class="hb">'+items.map(function(x){var w=(x.v/mx*100);var tag=o.act?'button type="button" data-'+o.act+'="'+esc(x.key||x.l)+'"':'div';return '<'+tag+' class="hbr'+(x.on?' on':'')+'"><span title="'+esc(x.l)+'">'+esc(x.l)+'</span><span class="t"><i style="width:'+w.toFixed(1)+'%'+(x.c?';background:'+x.c:'')+'"></i></span><b>'+(o.fmt?o.fmt(x.v,x):int(x.v))+'</b></'+(o.act?'button':'div')+'>'}).join('')+'</div>'}
 
 /* gráfico de colunas (SVG) */
+function shortN(v,full){var a=Math.abs(v),r=a>=1e6?(Math.round(v/1e5)/10).toString().replace('.',',')+' mi':a>=1e3?(Math.round(v/100)/10).toString().replace('.',',')+' mil':null;if(!r)return full;return (/^R\$/.test(full)?'R$ ':'')+r}
 function colChart(pts,o){o=o||{};if(!pts.length)return '<p class="note">Sem dados no período.</p>';
-  var W=Math.max(560,pts.length*26+60),H=o.h||220,L=44,B=34,T=14,mx=o.max||Math.max.apply(null,pts.map(function(p){return p.v}).concat([1]));
-  var bw=(W-L-10)/pts.length,s='<div class="chartbox"><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(o.aria||'Gráfico')+'">';
+  var fmt=function(v){return o.pct?Math.round(v)+'%':o.fmt?o.fmt(v):int(v)};
+  var W=Math.max(560,pts.length*26+60),L=44,B=34,bw=(W-L-10)/pts.length,fs=pts.length>24?9:10.5;
+  var fit=function(f){return f.length*fs*.58<=bw*1.02},full=pts.map(function(p){return fmt(p.v)}),lab=full,vert=false;if(!lab.every(fit)){lab=full.map(function(f,i){return shortN(pts[i].v,f)});if(!lab.every(fit))lab=lab.map(function(f){return f.replace(/^R\$ /,'')});if(!lab.every(fit)){lab=full;vert=true}}
+  var T=vert?16+Math.max.apply(null,lab.map(function(f){return f.length}))*fs*.6:24,H=(o.h||220)+(T-14),mx=o.max||Math.max.apply(null,pts.map(function(p){return p.v}).concat([1]));
+  var s='<div class="chartbox"><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(o.aria||'Gráfico')+'">';
   for(var g=0;g<=4;g++){var y=T+(H-T-B)*g/4,val=mx*(1-g/4);s+='<line x1="'+L+'" x2="'+(W-6)+'" y1="'+y+'" y2="'+y+'" stroke="#313130" stroke-width="1"/><text x="'+(L-6)+'" y="'+(y+4)+'" fill="#a3a19c" font-size="10.5" text-anchor="end">'+(o.pct?Math.round(val)+'%':int(val))+'</text>'}
   var step=Math.ceil(pts.length/24);
-  pts.forEach(function(p,i){var h=(H-T-B)*(p.v/mx),x=L+i*bw+bw*.15,y=H-B-h;s+='<rect x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+(bw*.7).toFixed(1)+'" height="'+Math.max(0,h).toFixed(1)+'" rx="2" fill="'+(p.c||o.color||'#e20d1f')+'"><title>'+esc(p.lbl+': '+(o.fmt?o.fmt(p.v):int(p.v)))+'</title></rect>';
-    if(i%step===0)s+='<text x="'+(x+bw*.35).toFixed(1)+'" y="'+(H-B+15)+'" fill="#a3a19c" font-size="10.5" text-anchor="middle">'+esc(p.lbl)+'</text>'});
+  pts.forEach(function(p,i){var h=(H-T-B)*(p.v/mx),x=L+i*bw+bw*.15,y=H-B-h,cx=x+bw*.35;s+='<rect x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+(bw*.7).toFixed(1)+'" height="'+Math.max(0,h).toFixed(1)+'" rx="2" fill="'+(p.c||o.color||'#e20d1f')+'"><title>'+esc(p.lbl+': '+fmt(p.v))+'</title></rect>';
+    if(p.v)s+=vert?'<text transform="translate('+(cx+fs*.35).toFixed(1)+','+(y-4).toFixed(1)+') rotate(-90)" fill="#f3f2ef" font-size="'+fs+'" font-weight="700">'+esc(lab[i])+'</text>':'<text x="'+cx.toFixed(1)+'" y="'+(y-5).toFixed(1)+'" fill="#f3f2ef" font-size="'+fs+'" font-weight="700" text-anchor="middle">'+esc(lab[i])+'</text>';
+    if(i%step===0)s+='<text x="'+cx.toFixed(1)+'" y="'+(H-B+15)+'" fill="#a3a19c" font-size="10.5" text-anchor="middle">'+esc(p.lbl)+'</text>'});
   return s+'</svg></div>'}
+
 /* gráfico de linhas (SVG), valores em % */
 function lineChart(labels,series,o){o=o||{};if(!labels.length)return '<p class="note">Sem dados no período.</p>';
   var W=Math.max(560,labels.length*34+60),H=o.h||220,L=44,B=34,T=14,mn=o.min==null?0:o.min,mx=o.max==null?100:o.max,n=labels.length;
@@ -753,7 +759,7 @@ function lineChart(labels,series,o){o=o||{};if(!labels.length)return '<p class="
   var s='<div class="chartbox"><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(o.aria||'Gráfico de linhas')+'">';
   for(var g=0;g<=4;g++){var v=mn+(mx-mn)*g/4,y=Y(v);s+='<line x1="'+L+'" x2="'+(W-6)+'" y1="'+y+'" y2="'+y+'" stroke="#313130"/><text x="'+(L-6)+'" y="'+(y+4)+'" fill="#a3a19c" font-size="10.5" text-anchor="end">'+Math.round(v)+'%</text>'}
   var step=Math.ceil(n/20);labels.forEach(function(l,i){if(i%step===0)s+='<text x="'+X(i)+'" y="'+(H-B+15)+'" fill="#a3a19c" font-size="10.5" text-anchor="middle">'+esc(l)+'</text>'});
-  series.forEach(function(se){var d='',pts='',gap=true;se.v.forEach(function(v,i){if(v==null){gap=true;return}var vv=Math.max(mn,Math.min(mx,v));d+=(gap?'M':'L');gap=false;d+=''+X(i).toFixed(1)+' '+Y(vv).toFixed(1);pts+='<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(vv).toFixed(1)+'" r="3" fill="'+se.c+'"><title>'+esc(se.n+' · '+labels[i]+': '+pct(v))+'</title></circle>'});
+  series.forEach(function(se,si){var d='',pts='',gap=true;se.v.forEach(function(v,i){if(v==null){gap=true;return}var vv=Math.max(mn,Math.min(mx,v));d+=(gap?'M':'L');gap=false;d+=''+X(i).toFixed(1)+' '+Y(vv).toFixed(1);pts+='<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(vv).toFixed(1)+'" r="3" fill="'+se.c+'"><title>'+esc(se.n+' · '+labels[i]+': '+pct(v))+'</title></circle><text x="'+X(i).toFixed(1)+'" y="'+(si%2?Y(vv)+15:Y(vv)-7).toFixed(1)+'" fill="'+se.c+'" font-size="'+(n>20?8.5:10)+'" font-weight="700" text-anchor="middle" paint-order="stroke" stroke="#1b1b1a" stroke-width="3">'+(Math.round(v*10)/10).toString().replace('.',',')+'%</text>'});
     s+='<path d="'+d+'" fill="none" stroke="'+se.c+'" stroke-width="2.2"/>'+pts});
   s+='</svg></div>';
   if(series.length>1||o.leg)s+='<div class="legend" style="margin-top:6px">'+series.map(function(se){return '<span><i style="background:'+se.c+'"></i>'+esc(se.n)+'</span>'}).join('')+'</div>';

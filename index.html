@@ -572,7 +572,7 @@ var ErpParser = (function () {
 #sbLogin input{padding:10px 12px;font-size:15px}
 #sbLogin .lk{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 </style>
-<script>window.__VER="20261130082235";</script>
+<script>window.__VER="20261130104306";</script>
 <script>
 /* ---- ERP de Pessoas · camada Supabase (login e banco) ---- */
 (function(){
@@ -993,7 +993,7 @@ function niceStep(max,parts){var raw=(max||1)/(parts||4),p=Math.pow(10,Math.floo
 // barras agrupadas + linha opcional (eixo direito)
 function chart(labels,series,line,o){o=o||{};
   var n=labels.length;if(!n)return '<p class="note">Sem dados no período.</p>';
-  var W=Math.max(520,n*(series.length*26+30)),H=260,L=46,R=line?48:16,T=24,B=30,iw=W-L-R,ih=H-T-B,bw=iw/n;
+  var W=Math.max(520,n*(series.length*26+30)),H=280,L=46,R=line?48:16,T=44,B=30,iw=W-L-R,ih=H-T-B,bw=iw/n;
   var mx=0;series.forEach(function(s){s.v.forEach(function(v){if(v>mx)mx=v})});var st=niceStep(mx),tp=Math.ceil((mx||1)/st)*st;
   var y=function(v){return T+ih-v/tp*ih};
   var s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(o.aria||'Gráfico')+'">';
@@ -1002,11 +1002,11 @@ function chart(labels,series,line,o){o=o||{};
     for(var a=0;a<=lt+1e-9;a+=ls)s+='<text x="'+(W-R+7)+'" y="'+(ly(a)+4)+'" fill="#ed7d31" font-size="11">'+(line.fmt?line.fmt(a):a)+'</text>'}
   var gw=Math.min(bw*.72,series.length*30),bwi=gw/series.length,pts=[];
   labels.forEach(function(lb,i){var x0=L+i*bw+(bw-gw)/2;
-    series.forEach(function(se,j){var val=se.v[i],bx=x0+j*bwi;s+='<g><title>'+esc(lb+' · '+se.name+': '+(se.fmt?se.fmt(val):int(val)))+'</title><rect x="'+(bx+1)+'" y="'+y(val)+'" width="'+Math.max(2,bwi-2)+'" height="'+(T+ih-y(val))+'" fill="'+se.color+'" rx="2"/>'+(series.length<3&&val?'<text x="'+(bx+bwi/2)+'" y="'+(y(val)-5)+'" fill="#f3f2ef" font-size="10.5" font-weight="700" text-anchor="middle">'+(se.fmt?se.fmt(val):int(val))+'</text>':'')+'</g>'});
+    series.forEach(function(se,j){var val=se.v[i],bx=x0+j*bwi;s+='<g><title>'+esc(lb+' · '+se.name+': '+(se.fmt?se.fmt(val):int(val)))+'</title><rect x="'+(bx+1)+'" y="'+y(val)+'" width="'+Math.max(2,bwi-2)+'" height="'+(T+ih-y(val))+'" fill="'+se.color+'" rx="2"/>'+(val?(function(){var lb=se.fmt?se.fmt(val):int(val),fs=series.length>2||n>12?9.5:10.5,vt=lb.length*fs*.58>bwi+2;return vt?'<text transform="translate('+(bx+bwi/2+fs*.35).toFixed(1)+','+(y(val)-4).toFixed(1)+') rotate(-90)" fill="#f3f2ef" font-size="'+fs+'" font-weight="700">'+esc(lb)+'</text>':'<text x="'+(bx+bwi/2)+'" y="'+(y(val)-5)+'" fill="#f3f2ef" font-size="'+fs+'" font-weight="700" text-anchor="middle">'+esc(lb)+'</text>'})():'')+'</g>'});
     s+='<text x="'+(L+i*bw+bw/2)+'" y="'+(H-10)+'" fill="#a3a19c" font-size="11" text-anchor="middle">'+esc(lb)+'</text>';
     if(line)pts.push([L+i*bw+bw/2,ly(line.v[i]),line.v[i],lb])});
   if(line){s+='<polyline points="'+pts.map(function(p){return p[0].toFixed(1)+','+p[1].toFixed(1)}).join(' ')+'" fill="none" stroke="#ed7d31" stroke-width="2"/>';
-    pts.forEach(function(p){s+='<circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="3.5" fill="#ed7d31"><title>'+esc(p[3]+' · '+line.name+': '+(line.fmt?line.fmt(p[2]):p[2]))+'</title></circle>'})}
+    pts.forEach(function(p){s+='<circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="3.5" fill="#ed7d31"><title>'+esc(p[3]+' · '+line.name+': '+(line.fmt?line.fmt(p[2]):p[2]))+'</title></circle><text x="'+p[0].toFixed(1)+'" y="'+(p[1]-8).toFixed(1)+'" fill="#ffb27a" font-size="10" font-weight="700" text-anchor="middle" paint-order="stroke" stroke="#1b1b1a" stroke-width="3">'+esc(line.fmt?(/%$/.test(line.fmt(1))?pct(p[2],1):line.fmt(p[2])):String(p[2]))+'</text>'})}
   var leg='<div class="legend" style="margin-bottom:6px">'+series.map(function(se){return '<span><i style="background:'+se.color+'"></i>'+esc(se.name)+'</span>'}).join('')+(line?'<span><i style="background:#ed7d31;height:3px"></i>'+esc(line.name)+'</span>':'')+'</div>';
   return leg+'<div class="chartbox">'+s+'</svg></div>'}
 function pager(p,pages,n,per,id){return '<div class="pager"><span>'+int(n?p*per+1:0)+'–'+int(Math.min(n,(p+1)*per))+' de '+int(n)+'</span><div><button type="button" class="btn sm" data-pg="'+id+'" data-d="-1" '+(p<=0?'disabled':'')+'>Anterior</button><button type="button" class="btn sm red" data-pg="'+id+'" data-d="1" '+(p>=pages-1?'disabled':'')+'>Próxima</button></div></div>'}
