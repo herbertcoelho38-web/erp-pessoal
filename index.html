@@ -572,7 +572,7 @@ var ErpParser = (function () {
 #sbLogin input{padding:10px 12px;font-size:15px}
 #sbLogin .lk{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 </style>
-<script>window.__VER="20261130140028";</script>
+<script>window.__VER="20261130145115";</script>
 <script>
 /* ---- ERP de Pessoas · camada Supabase (login e banco) ---- */
 (function(){
@@ -662,6 +662,7 @@ setInterval(__verCheck,180000);document.addEventListener('visibilitychange',func
 function opAllowed(em,users,cfg){em=(em||'').toLowerCase();if(em===OWNER)return true;var u=(users||[]).filter(function(x){return (x.email||'').toLowerCase()===em})[0];if(!u)return false;var p=u.perfil,c=(cfg&&cfg.op)||{},m=c.modo||'master';
   if(m==='todos')return true;if(m==='master')return p==='master';if(m==='master_editor')return p==='master'||p==='editor'||p==='almox';if(m==='lista')return p==='master'||(c.usuarios||[]).map(function(x){return (x||'').toLowerCase()}).indexOf(em)>=0;return false}
 window.__opAllowed=opAllowed;
+window.__pesTransf=async function(){var q=sb.from('erp_docs').select('id,data').eq('col','base');if(q.like)q=q.like('id','o%');var r=await q;return ((r&&r.data)||[]).filter(function(x){return /^o[TC]_/.test(x.id)})};
 window.__modInfo=async function(){var s=(await sb.auth.getSession()).data.session;if(!s)return null;var em=(s.user.email||'').toLowerCase();
   var r=await sb.from('erp_docs').select('id,data').eq('col','acessos');var L={},M={};(r.data||[]).forEach(function(x){if(x.id==='lista')L=x.data;if(x.id==='modulos')M=x.data});return {email:em,users:L.users||[],cfg:M,op:opAllowed(em,L.users||[],M)}};
 async function boot(){

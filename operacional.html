@@ -374,6 +374,7 @@ setInterval(__verCheck,180000);document.addEventListener('visibilitychange',func
 function opAllowed(em,users,cfg){em=(em||'').toLowerCase();if(em===OWNER)return true;var u=(users||[]).filter(function(x){return (x.email||'').toLowerCase()===em})[0];if(!u)return false;var p=u.perfil,c=(cfg&&cfg.op)||{},m=c.modo||'master';
   if(m==='todos')return true;if(m==='master')return p==='master';if(m==='master_editor')return p==='master'||p==='editor'||p==='almox';if(m==='lista')return p==='master'||(c.usuarios||[]).map(function(x){return (x||'').toLowerCase()}).indexOf(em)>=0;return false}
 window.__opAllowed=opAllowed;
+window.__pesTransf=async function(){var q=sb.from('erp_docs').select('id,data').eq('col','base');if(q.like)q=q.like('id','o%');var r=await q;return ((r&&r.data)||[]).filter(function(x){return /^o[TC]_/.test(x.id)})};
 window.__modInfo=async function(){var s=(await sb.auth.getSession()).data.session;if(!s)return null;var em=(s.user.email||'').toLowerCase();
   var r=await sb.from('erp_docs').select('id,data').eq('col','acessos');var L={},M={};(r.data||[]).forEach(function(x){if(x.id==='lista')L=x.data;if(x.id==='modulos')M=x.data});return {email:em,users:L.users||[],cfg:M,op:opAllowed(em,L.users||[],M)}};
 async function boot(){
@@ -644,6 +645,25 @@ function buildCon(coordBase,gm,gb){
   rows.forEach(function(r){var jk=r.os+'|'+r.d;if(gm&&gm[jk]){r.grp=gm[jk];if(gb&&gb[jk]&&gb[jk]!=='SEM BASE'){r.b0=r.b;r.b=gb[jk]}}finCop(r);if(temModelo&&!r.grp){r.semModelo=true;r.cats={TEC1:1}}r.co=coordBase[r.b]||'';r.exp=key(r.stt)==='EXPURGO'||COD_EXP.indexOf(r.cb)>=0;r.coded=r.cb>0&&!r.exp;r.prod=r.coded&&r.prod;r.exe=key(r.stt)==='EXECUTADO'});
   return rows}
 
+function pesB(b){var k=key(b);if(!k||k.indexOf('SEM BASE')>=0)return '';return k==='COP'||k==='ALMOXARIFADO'?k:base(b)}
+function pesIdx(){var P=S.pesT||{},o={byM:{},byN:{},L:{},dem:{}};
+  Object.keys(P).forEach(function(id){var d=P[id];if(!d)return;
+    if(d.tipo==='ovc'&&d.f&&d.f.dem){var mm=mat(d.m||String(d.ck||'').replace(/^M/,''));if(mm)o.dem[mm]=d.f.dem;return}
+    if(d.tipo!=='ovt'||!d.b)return;var h=((d.hist&&d.hist.length)?d.hist:[{b:d.b,de:d.de,t:d.t}]).map(function(x){return {b:pesB(x.b),de:x.de||'0000-00',t:x.t||''}}).filter(function(x){return x.b}).sort(function(a,b){return a.de<b.de?-1:a.de>b.de?1:(a.t<b.t?-1:1)});
+    if(!h.length)return;var e={m:mat(d.m),n:d.n||'',h:h,t:d.t||''};if(e.m)o.byM[e.m]=e;if(e.n)o.byN[nk(e.n)]=e});
+  return o}
+function pesAt(e,mes){var b='';e.h.forEach(function(x){if(x.de<=mes)b=x.b});return b}
+function pesColab(list){var I=pesIdx(),cur=todayISO().slice(0,7),hoje=todayISO(),has={};S._pesI=I;
+  list.forEach(function(c){var mm=mat(c.m);if(mm)has[mm]=1;var e=mm?I.byM[mm]:null;if(e){if(c.l)I.L[c.l]=e;
+      var b=pesAt(e,cur);if(b&&b!==c.b&&!(c.ed&&(c.ed.em||'')>e.t)){c.bOrig=c.b;c.b=b;c.pes=1}}
+    if(mm&&I.dem[mm]&&I.dem[mm]<=hoje&&!(c.ed&&(c.ed.em||'')>I.dem[mm])){c.s='INATIVO';c.desl=I.dem[mm]}});
+  Object.keys(I.byM).forEach(function(mm){if(has[mm])return;var e=I.byM[mm],b=pesAt(e,cur);if(!b||(I.dem[mm]&&I.dem[mm]<=hoje))return;
+    var o={ck:'M'+mm,m:mm,n:e.n,p:'',l:'',b:b,s:'ATIVO',src:'pessoas',pes:1};list.push(o)});
+  return list}
+function pesRows(rows,o){var I=S._pesI;if(!I||!rows)return;var hasM=Object.keys(I.byM).length;if(!hasM)return;var NC=S._pesNC||(S._pesNC=new Map());
+  rows.forEach(function(r){if(r.src==='sol')return;var nm=r.n||r.tec||'',kk=NC.get(nm);if(kk===undefined){kk=nk(nm);NC.set(nm,kk)}var e=(r.l&&I.L[r.l])||(o.mat&&r.m&&I.byM[mat(r.m)])||I.byN[kk];if(!e)return;
+    var mes=(r.d&&String(r.d).slice(0,7))||(!o.mat&&/^\d{4}-\d{2}$/.test(r.m||'')?r.m:'');if(!mes)return;var b=pesAt(e,mes);
+    if(b&&b!==r.b){r.b0=r.b0||r.b;r.b=b;if(o.co)r.co=o.co===1?'':(o.co[b]||'')}})}
 function colabKey(c){return c.m?'M'+c.m:c.p?'P'+c.p:'N'+nk(c.n).replace(/ /g,'_')}
 function buildColab(){
   var M={};((SEED&&SEED.colab)||[]).forEach(function(c){var o=Object.assign({},c);o.ck=colabKey(o);o.src='hist';M[o.ck]=o});
@@ -675,7 +695,7 @@ function build(){
   var t0=Date.now();
   var al=buildAlmox(),cop=buildCop(),copLogin={};
   cop.forEach(function(r){if(r.l&&r.b&&r.b!=='SEM BASE')copLogin[r.l]={b:r.b,n:r.tec}});
-  var acc=buildAcc(al,copLogin),colab=buildColab(),comb=buildComb(colab,al);
+  var colab=pesColab(buildColab());pesRows(al.list,{});pesRows(cop,{co:1});var acc=buildAcc(al,copLogin);pesRows(acc,{});var comb=buildComb(colab,al);pesRows(comb,{mat:1});
   var bset={};function ab(b){if(b&&b!=='SEM BASE')bset[b]=1}
   al.list.forEach(function(r){ab(r.b)});cop.forEach(function(r){ab(r.b)});colab.forEach(function(c){if(!c.del)ab(c.b)});comb.forEach(function(r){ab(r.b)});
   Object.keys(S.mov).forEach(function(k){ab(S.mov[k]&&S.mov[k].b)});
@@ -684,7 +704,7 @@ function build(){
   var coordBase={};Object.keys(cb).forEach(function(b){coordBase[b]=Object.keys(cb[b]).sort(function(x,y){return cb[b][y]-cb[b][x]})[0]});
   var tx=buildTx(coordBase),gm={},gb={};tx.forEach(function(r){if(r.os){gm[r.os+'|'+r.d]=r.ts;gb[r.os+'|'+r.d]=r.b}});
   tx.forEach(function(r){ab(r.b)});
-  var con=buildCon(coordBase,gm,gb),loginBase={};
+  pesRows(tx,{co:coordBase});var con=buildCon(coordBase,gm,gb),loginBase={};pesRows(con,{co:coordBase});
   (function(){var raw={};con.forEach(function(r){if(r.p==='BOX'&&r.ts&&key(r.ts)!=='CLARO BOX')raw[r.os+'|'+r.d]=r.ts});tx.forEach(function(r){if(r.p!=='BOX')return;var t=raw[r.os+'|'+r.d];if(t){r.raw=t;r.cats=copCats(r);r.g=t}})})();
   cop.forEach(function(r){var k=r.os+'|'+r.d;if(r.os&&gm[k]&&!r.grp){r.grp=gm[k];finCop(r)}});(function(){var lc={};con.forEach(function(r){if(!r.l||r.b==='TRATATIVA'||r.b==='SEM BASE')return;var o=lc[r.l]||(lc[r.l]={});o[r.b]=(o[r.b]||0)+1});Object.keys(lc).forEach(function(l){loginBase[l]=Object.keys(lc[l]).sort(function(x,y){return lc[l][y]-lc[l][x]})[0]})})();
   cop.forEach(function(r){if((!r.b||r.b==='SEM BASE')&&loginBase[r.l])r.b=loginBase[r.l];if(!r.co)r.co=coordBase[r.b]||''});
@@ -694,7 +714,7 @@ function build(){
   var T={};function at(n,l,b){if(!n&&!l)return;var k=l||('N:'+nk(n));var o=T[k]||(T[k]={n:n||'',l:l||'',b:{}});if(n&&!o.n)o.n=n;if(b)o.b[b]=1}
   al.list.forEach(function(r){at(r.n,r.l,r.b)});cop.forEach(function(r){at(r.tec,r.l,r.b)});colab.forEach(function(c){if(!c.del)at(c.n,c.l,c.b)});acc.forEach(function(r){at(r.n,r.l,r.b)});
   var tecs=Object.keys(T).map(function(k){var o=T[k];return {k:k,n:o.n,l:o.l,nk:nk(o.n),bs:Object.keys(o.b)}}).sort(function(a,b){return a.n<b.n?-1:1});
-  var ent=buildEnt();ent.rows.forEach(function(r){at(r.n,'',r.b)});
+  var ent=buildEnt();pesRows(ent.rows,{});ent.rows.forEach(function(r){at(r.n,'',r.b)});
   S.D={ent:ent,al:al,acc:acc,cop:cop,colab:colab,comb:comb,bases:Object.keys(bset).sort(),coordBase:coordBase,coordMain:coordMain,con:con,tx:tx,loginBase:loginBase,meses:Object.keys(mset).filter(function(m){return /^\d{4}-\d{2}$/.test(m)}).sort(),tecs:tecs,ms:Date.now()-t0};
   S.dirty=false}
 
@@ -1278,7 +1298,7 @@ function vColab(){
   if(ed)h+='<form id="fColab" class="card hl" autocomplete="off"><header><div><h2>'+(e?'Editar colaborador':'Incluir colaborador na '+esc(title(b)))+'</h2><p>Vale para as próximas solicitações de combustível.</p></div>'+(e?'<div class="tools"><button type="button" class="btn sm" data-act="colNovo">Cancelar edição</button></div>':'')+'</header><div class="form f4">'+
     '<label style="grid-column:span 2">Nome<input type="text" name="n" value="'+esc(e?e.n:'')+'" required></label><label>Matrícula<input type="text" name="m" value="'+esc(e?e.m:'')+'"></label><label>Login<input type="text" name="l" value="'+esc(e?e.l:'')+'"></label>'+
     '<label>Placa<input type="text" name="p" value="'+esc(e?e.p:'')+'" required></label><label>Base<select name="b">'+baseOpts(e?e.b:b)+'</select></label><label>Situação<select name="s"><option'+(!e||e.s!=='INATIVO'?' selected':'')+'>ATIVO</option><option'+(e&&e.s==='INATIVO'?' selected':'')+'>INATIVO</option></select></label><div class="act"><button type="submit" class="btn red">'+(e?'Salvar':'Incluir')+'</button></div></div></form>';
-  h+=card('Colaboradores da '+esc(title(b)),int(list.length)+' colaboradores vinculados. Origem: relação de placas da operação, importações e ajustes feitos pelos gestores.',table('colab',[{k:'n',l:'Nome',f:function(r){return esc(title(r.n))}},{k:'m',l:'Matrícula'},{k:'l',l:'Login'},{k:'p',l:'Placa'},{k:'s',l:'Situação',f:function(r){return '<span class="st '+(r.s==='INATIVO'?'':'ok')+'">'+esc(r.s||'ATIVO')+'</span>'},x:function(r){return r.s||'ATIVO'}},{k:'src',l:'Origem',f:function(r){return r.ed?'Ajustado no ERP':r.src==='hist'?'Relação de placas':'Importação'},x:function(r){return r.ed?'Ajustado no ERP':r.src==='hist'?'Relação de placas':'Importação'}},{k:'ck',l:'',f:function(r){return ed?'<button type="button" class="btn xs" data-act="colEdit" data-id="'+esc(r.ck)+'">Editar</button> <button type="button" class="btn xs" data-act="colDel" data-id="'+esc(r.ck)+'">Excluir</button>':''},x:function(){return ''}}],list,{sort:{k:'n',d:1},ps:40,title:'Colaboradores da '+title(b)}),{id:'colab'});
+  h+=card('Colaboradores da '+esc(title(b)),int(list.length)+' colaboradores vinculados. Origem: relação de placas da operação, importações e ajustes feitos pelos gestores.',table('colab',[{k:'n',l:'Nome',f:function(r){return esc(title(r.n))}},{k:'m',l:'Matrícula'},{k:'l',l:'Login'},{k:'p',l:'Placa'},{k:'s',l:'Situação',f:function(r){return '<span class="st '+(r.s==='INATIVO'?'':'ok')+'">'+esc(r.s||'ATIVO')+'</span>'},x:function(r){return r.s||'ATIVO'}},{k:'src',l:'Origem',f:function(r){return r.ed?'Ajustado no ERP':r.src==='pessoas'?'Gestão de Pessoas':r.pes?'Base alterada em Gestão de Pessoas'+(r.bOrig?' (antes '+esc(title(r.bOrig))+')':''):r.src==='hist'?'Relação de placas':'Importação'},x:function(r){return r.ed?'Ajustado no ERP':r.src==='pessoas'?'Gestão de Pessoas':r.pes?'Base alterada em Gestão de Pessoas':r.src==='hist'?'Relação de placas':'Importação'}},{k:'ck',l:'',f:function(r){return ed?'<button type="button" class="btn xs" data-act="colEdit" data-id="'+esc(r.ck)+'">Editar</button> <button type="button" class="btn xs" data-act="colDel" data-id="'+esc(r.ck)+'">Excluir</button>':''},x:function(){return ''}}],list,{sort:{k:'n',d:1},ps:40,title:'Colaboradores da '+title(b)}),{id:'colab'});
   return h}
 
 /* ================= IMPORTAÇÕES, AUDITORIA, USUÁRIOS ================= */
@@ -1722,7 +1742,8 @@ async function init(){
   var lost=function(){fail('Conexão perdida','Recarregue a página para ver os dados atualizados.')};
   var coll=function(name,target,flag,dirty){S.db.collection(name).onSnapshot(function(snap){var o={};snap.docs.forEach(function(d){if(d.exists)o[d.id]=d.data()});S[target]=o;if(flag){S.ld[flag]=true;ready()}else if(S.ld.acc&&S.ld.imp)schedule(dirty)},flag?lost:function(){})};
   S.db.doc('acessos/lista').onSnapshot(function(d){S.acc=d.exists?d.data():{users:[]};S.ld.acc=true;ready()},lost);
-  coll('imp','imp','imp',true);coll('importacoes','impIdx',null,false);coll('estitens','items',null,false);coll('estmov','mov',null,true);coll('comb','comb',null,true);coll('frotacolab','fcol',null,true);coll('tel','tel',null,false);coll('solicitacoes','reqs',null,false);
+  coll('imp','imp','imp',true);coll('importacoes','impIdx',null,false);coll('estitens','items',null,false);coll('estmov','mov',null,true);coll('comb','comb',null,true);coll('frotacolab','fcol',null,true);coll('tel','tel',null,false);
+  var pesLoad=function(){if(!window.__pesTransf)return;window.__pesTransf().then(function(a){var o={};a.forEach(function(x){o[x.id]=x.data});var sig=JSON.stringify(o);if(sig===S._pesSig)return;S._pesSig=sig;S.pesT=o;if(S.ld.acc&&S.ld.imp)schedule(true)},function(){})};pesLoad();setInterval(pesLoad,60000);window.addEventListener('focus',pesLoad);coll('solicitacoes','reqs',null,false);
   S.db.doc('cfg/bases').onSnapshot(function(d){S.cfg=d.exists?d.data():{};if(S.ld.acc&&S.ld.imp)schedule(false)},function(){});
 }
 var v0=location.hash.slice(1);if(v0==='comerciais'){v0='cop';S.ui.sub.cop='COM'}if(v0&&VIEWS.some(function(v){return v[0]===v0}))S.view=v0;
