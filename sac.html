@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>SAC do Colaborador · Danlex Serviços</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <style>
 :root{--bg:#121212;--surface:#1b1b1a;--surface-2:#242423;--line:#333331;--ink:#f3f2ef;--mute:#a3a19c;--red:#e20d1f;--red-d:#7a1b24;--ok:#2e9e5b;--wa:#d9a21b}
 *{box-sizing:border-box}
@@ -25,21 +26,24 @@ input,select,textarea{display:block;width:100%;margin-top:6px;background:var(--b
 input:focus,select:focus,textarea:focus{outline:2px solid var(--red);outline-offset:1px}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media(max-width:560px){.row{grid-template-columns:1fr}.hero{flex-direction:column;align-items:flex-start}.hero .sep{display:none}}
-.btn{display:inline-block;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);border-radius:9px;padding:11px 16px;font:600 14px system-ui;cursor:pointer}
+.btn{display:inline-block;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);border-radius:9px;padding:11px 16px;font:600 14px system-ui;cursor:pointer;text-decoration:none}
 .btn.red{background:var(--red);border-color:var(--red);color:#fff}
+.btn.sm{padding:7px 11px;font-size:13px}
 .btn:disabled{opacity:.6;cursor:wait}
 .bar{display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap}
 .err{background:rgba(226,13,31,.15);border:1px solid var(--red);border-radius:9px;padding:10px 12px;margin-top:10px;font-size:14px}
 .okm{background:rgba(46,158,91,.15);border:1px solid var(--ok);border-radius:9px;padding:10px 12px;margin-top:10px;font-size:14px}
 .item{border:1px solid var(--line);border-radius:11px;padding:12px 14px;margin-top:10px;cursor:pointer;background:var(--surface-2)}
-.item:hover{border-color:var(--red)}
-.item b{font-size:14px}
+.item:hover,.item:focus{border-color:var(--red);outline:none}
 .st{display:inline-block;font:700 11px system-ui;letter-spacing:.04em;text-transform:uppercase;padding:3px 8px;border-radius:99px;background:rgba(217,162,27,.18);color:var(--wa)}
 .st.ok{background:rgba(46,158,91,.18);color:#5fd08f}
 .msg{border-radius:10px;padding:10px 12px;margin-top:8px;font-size:14px;background:rgba(226,13,31,.12)}
 .msg.eu{background:var(--surface-2)}
 .msg small{display:block;color:var(--mute);margin-bottom:3px}
 .pre{white-space:pre-wrap}
+.img{margin-top:8px}.img img{display:block;max-width:100%;max-height:60vh;border-radius:8px;margin-top:6px}
+.anexo{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.anexo img{height:64px;border-radius:6px;border:1px solid var(--line)}
 .foot{color:var(--mute);font-size:12px;text-align:center;margin:18px 0 6px}
 [hidden]{display:none!important}
 </style>
@@ -51,23 +55,45 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--red);outline-off
     <div><h1>SAC do Colaborador</h1><p>Solicitações para Administrativo, RH, DP e Operacional</p></div>
   </header>
 
-  <section class="card" id="vLogin">
-    <h2>Identifique-se</h2>
-    <p class="note">Use a sua matrícula e a sua data de nascimento, como estão no cadastro da empresa.</p>
-    <form id="fLogin" autocomplete="off">
+  <section class="card" id="vCarr"><p class="note" style="margin:0">Carregando…</p></section>
+
+  <section class="card" id="vLogin" hidden>
+    <h2>Entrar</h2>
+    <p class="note">Use a sua <b>matrícula</b>. No primeiro acesso, a senha é a letra <b>D</b> seguida da matrícula (exemplo: <b>D12345</b>). Em seguida você vai criar a sua senha.</p>
+    <form id="fLogin" autocomplete="on">
       <div class="row">
-        <label>Matrícula<input id="lm" inputmode="numeric" required placeholder="Ex.: 12345"></label>
-        <label>Data de nascimento<input id="ln" type="date" required></label>
+        <label>Matrícula<input id="lm" inputmode="numeric" required autocomplete="username" placeholder="Ex.: 12345"></label>
+        <label>Senha<input id="lp" type="password" required autocomplete="current-password"></label>
       </div>
       <button class="btn red" type="submit">Entrar</button>
+      <p class="note" style="margin:12px 0 0">Esqueceu a senha? Peça ao RH ou ao seu gestor para redefinir.</p>
       <div id="lErr"></div>
     </form>
   </section>
 
+  <section class="card" id="vTroca" hidden>
+    <h2>Crie a sua senha</h2>
+    <p class="note">Por segurança, troque a senha inicial antes de usar o SAC. A nova senha precisa ter pelo menos 8 caracteres, com letras e números.</p>
+    <form id="fTroca" autocomplete="off">
+      <div class="row">
+        <label>Nova senha<input id="tp1" type="password" required minlength="8" autocomplete="new-password"></label>
+        <label>Repita a nova senha<input id="tp2" type="password" required minlength="8" autocomplete="new-password"></label>
+      </div>
+      <div class="bar"><button class="btn" type="button" data-sair>Sair</button><button class="btn red" type="submit">Salvar senha</button></div>
+      <div id="tErr"></div>
+    </form>
+  </section>
+
+  <section class="card" id="vStaff" hidden>
+    <h2>Acesso da equipe</h2>
+    <p class="note">Você está conectado com um acesso da equipe do ERP. Os chamados do SAC são respondidos dentro do ERP, na aba SAC.</p>
+    <div class="bar"><a class="btn red" href="/">Ir para o ERP</a><button class="btn" type="button" data-sair>Sair</button></div>
+  </section>
+
   <div id="vApp" hidden>
     <section class="card">
-      <div class="bar"><div><h2 id="uNome">Olá</h2><p class="note" style="margin:0">Matrícula <span id="uMat"></span></p></div>
-        <div><button class="btn red" id="bNovo" type="button">+ Novo chamado</button> <button class="btn" id="bSair" type="button">Sair</button></div></div>
+      <div class="bar"><div><h2 id="uNome">Olá</h2><p class="note" style="margin:0" id="uInfo"></p></div>
+        <div><button class="btn red" id="bNovo" type="button">+ Novo chamado</button> <button class="btn" type="button" data-sair>Sair</button></div></div>
     </section>
 
     <section class="card" id="vNovo" hidden>
@@ -80,6 +106,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--red);outline-off
         </div>
         <label>Telefone para contato<input id="nt" inputmode="tel" placeholder="(11) 99999-9999"></label>
         <label>Descreva a sua solicitação<textarea id="nd" rows="5" maxlength="3000" required placeholder="Conte com detalhes o que aconteceu e o que você precisa."></textarea></label>
+        <div class="anexo" id="nImgBox"></div>
         <div class="bar"><button class="btn" type="button" id="bCanc">Cancelar</button><button class="btn red" type="submit">Enviar chamado</button></div>
         <div id="nErr"></div>
       </form>
@@ -87,49 +114,72 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--red);outline-off
 
     <section class="card" id="vDet" hidden></section>
 
-    <section class="card" id="vLista">
+    <section class="card">
       <h2>Meus chamados</h2>
       <div id="lista"></div>
     </section>
   </div>
-  <p class="foot">Danlex Serviços · As informações são usadas somente para atender a sua solicitação.</p>
+  <p class="foot">Danlex Serviços · As informações são usadas somente para atender a sua solicitação. Imagens anexadas ficam guardadas por até 30 dias.</p>
 </div>
 <script>
 (function(){
-var URL_FN='https://nkqgbmsrtelittgkijib.supabase.co/functions/v1/erp-sac',KEY='sb_publishable_7a1o4_T3E1F04f5eKPHMCA_4hlyvjP4';
+var SB_URL='https://nkqgbmsrtelittgkijib.supabase.co',KEY='sb_publishable_7a1o4_T3E1F04f5eKPHMCA_4hlyvjP4',FN=SB_URL+'/functions/v1/erp-sac',DOM='@danlexservicos.com.br';
 var ASS={ADMINISTRATIVO:['BENEFÍCIOS','PREMIAÇÕES','FOLHA DE PAGAMENTO','PERICULOSIDADE','OUTROS'],RH:['BENEFÍCIOS','PREMIAÇÕES','FOLHA DE PAGAMENTO','PERICULOSIDADE','OUTROS'],DP:['BENEFÍCIOS','PREMIAÇÕES','FOLHA DE PAGAMENTO','PERICULOSIDADE','OUTROS'],OPERACIONAL:['UNIFORMES','EPIS','OUTROS']};
 var SET={ADMINISTRATIVO:'Administrativo',RH:'RH',DP:'DP',OPERACIONAL:'Operacional'};
-var cred=null,lista=[],aberto=null;
-function $(s){return document.querySelector(s)}
+var $=function(s){return document.querySelector(s)};
+if(!window.supabase){$('#vCarr').innerHTML='<p class="note" style="margin:0">Não foi possível carregar. Verifique a internet e recarregue a página.</p>';return}
+var sb=window.supabase.createClient(SB_URL,KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+var lista=[],imgs={novo:null,resp:null};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-function tt(s){s=String(s||'');if(s==='EPIS')return 'EPIs';return s.toLowerCase().replace(/(^|\s)(\S)/g,function(m,a,b){return a+b.toUpperCase()}).replace(/\b(De|Da|Do)\b/g,function(x){return x.toLowerCase()})}
+function tt(s){s=String(s||'');if(s==='EPIS')return 'EPIs';return s.toLowerCase().replace(/(^|\s)(\S)/g,function(m,a,b){return a+b.toUpperCase()}).replace(/\b(De|Da|Do|Dos|Das)\b/g,function(x){return x.toLowerCase()})}
 function dt(iso){return iso?new Date(iso).toLocaleString('pt-BR'):''}
-function msg(el,t,ok){el.innerHTML=t?'<div class="'+(ok?'okm':'err')+'" role="'+(ok?'status':'alert')+'">'+esc(t)+'</div>':''}
-async function api(b){var r=await fetch(URL_FN,{method:'POST',headers:{'content-type':'application/json','apikey':KEY},body:JSON.stringify(Object.assign({},cred,b))});var j={};try{j=await r.json()}catch(e){}if(!r.ok||j.erro)throw new Error(j.erro||'Não foi possível conectar. Tente de novo.');return j}
+function msg(el,t,ok){if(el)el.innerHTML=t?'<div class="'+(ok?'okm':'err')+'" role="'+(ok?'status':'alert')+'">'+esc(t)+'</div>':''}
+function show(id){['#vCarr','#vLogin','#vTroca','#vStaff','#vApp'].forEach(function(x){$(x).hidden=x!==id})}
+async function api(b){var s=(await sb.auth.getSession()).data.session;var r=await fetch(FN,{method:'POST',headers:{'content-type':'application/json',apikey:KEY,authorization:s?'Bearer '+s.access_token:''},body:JSON.stringify(b)});var j={};try{j=await r.json()}catch(e){}
+  if(r.status===401){await sb.auth.signOut();show('#vLogin');throw new Error(j.erro||'Sessão expirada. Entre de novo.')}if(!r.ok||j.erro)throw new Error(j.erro||'Não foi possível conectar. Tente de novo.');return j}
+function comprime(file){return new Promise(function(ok,ko){if(!/^image\//.test(file.type)){ko(new Error('Escolha um arquivo de imagem.'));return}var fr=new FileReader();fr.onerror=function(){ko(new Error('Não foi possível ler a imagem.'))};fr.onload=function(){var im=new Image();im.onerror=function(){ko(new Error('Arquivo não é uma imagem válida.'))};im.onload=function(){var M=1280,r=Math.min(1,M/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*r);c.height=Math.round(im.naturalHeight*r);c.getContext('2d').drawImage(im,0,0,c.width,c.height);var q=.72,u=c.toDataURL('image/jpeg',q);while(u.length>700000&&q>.35){q-=.1;u=c.toDataURL('image/jpeg',q)}ok(u)};im.src=fr.result};fr.readAsDataURL(file)})}
+function anexoUI(box,k){var el=$(box);el.innerHTML=imgs[k]?'<img src="'+imgs[k]+'" alt="Imagem anexada"><span class="note" style="margin:0">Imagem anexada</span><button type="button" class="btn sm" data-rimg="'+k+'">Remover</button>':'<label class="btn sm" style="margin:0;cursor:pointer">Anexar imagem (opcional)<input type="file" accept="image/*" data-img="'+k+'" hidden></label><span class="note" style="margin:0">A imagem fica disponível por até 30 dias.</span>'}
+document.addEventListener('change',async function(e){var t=e.target;if(!t.dataset||!t.dataset.img||!t.files||!t.files[0])return;var k=t.dataset.img;try{imgs[k]=await comprime(t.files[0])}catch(x){alert(x.message)}anexoUI(k==='novo'?'#nImgBox':'#rImgBox',k)});
+document.addEventListener('click',async function(e){var b=e.target.closest('[data-rimg]');if(b){var k=b.dataset.rimg;imgs[k]=null;anexoUI(k==='novo'?'#nImgBox':'#rImgBox',k);return}
+  var v=e.target.closest('[data-ver]');if(v){v.disabled=true;var box=v.parentNode;try{var j=await api({acao:'imagem',id:v.dataset.id,path:v.dataset.ver});var r=await fetch(j.url);var u=URL.createObjectURL(await r.blob());box.innerHTML='<img src="'+u+'" alt="Imagem anexada ao chamado">'}catch(x){box.innerHTML='<span class="note">'+esc(x.message)+'</span>'}return}
+  if(e.target.closest('[data-sair]')){await sb.auth.signOut();location.replace('/sac')}});
+function imgHtml(id,im){if(!im)return '';return '<div class="img">'+(im.exp?'<span class="note">Imagem removida após 30 dias.</span>':'<button type="button" class="btn sm" data-ver="'+esc(im.p)+'" data-id="'+esc(id)+'">Ver imagem</button>')+'</div>'}
 function assOpts(){var s=$('#ns').value;$('#na').innerHTML=ASS[s].map(function(a){return '<option value="'+a+'">'+tt(a)+'</option>'}).join('')}
 $('#ns').addEventListener('change',assOpts);assOpts();
 function drawLista(){$('#lista').innerHTML=lista.length?lista.map(function(c,i){return '<div class="item" tabindex="0" role="button" data-i="'+i+'"><div class="bar"><b>'+esc(c.protocolo)+' · '+esc(SET[c.setor]||c.setor)+' / '+esc(tt(c.assunto))+'</b><span class="st'+(c.st==='RESOLVIDO'?' ok':'')+'">'+esc(c.status)+'</span></div><small class="note" style="display:block;margin:4px 0 0">Aberto em '+dt(c.aberto)+' · '+c.msgs.length+' mensagem(ns)</small></div>'}).join(''):'<p class="note">Você ainda não abriu chamados.</p>'}
-function drawDet(c){aberto=c;var d=$('#vDet');d.hidden=false;
+function drawDet(c){var d=$('#vDet');d.hidden=false;imgs.resp=null;
   d.innerHTML='<div class="bar"><h2>Chamado '+esc(c.protocolo)+'</h2><span class="st'+(c.st==='RESOLVIDO'?' ok':'')+'">'+esc(c.status)+'</span></div><p class="note">'+esc(SET[c.setor]||c.setor)+' / '+esc(tt(c.assunto))+' · aberto em '+dt(c.aberto)+(c.resolvido?' · resolvido em '+dt(c.resolvido):'')+'</p>'+
-    '<div class="msg eu"><small>Sua solicitação</small><div class="pre">'+esc(c.desc)+'</div></div>'+
-    c.msgs.map(function(m){return '<div class="msg'+(m.eu?' eu':'')+'"><small>'+esc(m.de)+' · '+dt(m.t)+'</small><div class="pre">'+esc(m.txt)+'</div></div>'}).join('')+
-    '<form id="fResp" style="margin-top:12px"><label>'+(c.st==='RESOLVIDO'?'Ainda precisa de ajuda? Escreva para reabrir':'Enviar mensagem')+'<textarea id="rt" rows="3" maxlength="3000"></textarea></label><div class="bar"><button class="btn" type="button" id="bFech">Voltar</button><button class="btn red" type="submit">Enviar</button></div><div id="rErr"></div></form>';
-  $('#bFech').onclick=function(){d.hidden=true;aberto=null};
-  $('#fResp').onsubmit=async function(e){e.preventDefault();var t=$('#rt').value.trim(),b=this.querySelector('[type=submit]');if(t.length<2){msg($('#rErr'),'Escreva a sua mensagem.');return}b.disabled=true;
-    try{var j=await api({acao:'responder',id:c.id,txt:t});upd(j.chamado);drawDet(j.chamado);msg($('#rErr'),'Mensagem enviada.',true)}catch(x){b.disabled=false;msg($('#rErr'),x.message)}};
+    '<div class="msg eu"><small>Sua solicitação</small><div class="pre">'+esc(c.desc)+'</div>'+imgHtml(c.id,c.img)+'</div>'+
+    c.msgs.map(function(m){return '<div class="msg'+(m.eu?' eu':'')+'"><small>'+esc(m.de)+' · '+dt(m.t)+'</small><div class="pre">'+esc(m.txt)+'</div>'+imgHtml(c.id,m.img)+'</div>'}).join('')+
+    '<form id="fResp" style="margin-top:12px"><label>'+(c.st==='RESOLVIDO'?'Ainda precisa de ajuda? Escreva para reabrir':'Enviar mensagem')+'<textarea id="rt" rows="3" maxlength="3000"></textarea></label><div class="anexo" id="rImgBox"></div><div class="bar"><button class="btn" type="button" id="bFech">Voltar</button><button class="btn red" type="submit">Enviar</button></div><div id="rErr"></div></form>';
+  anexoUI('#rImgBox','resp');
+  $('#bFech').onclick=function(){d.hidden=true};
+  $('#fResp').onsubmit=async function(e){e.preventDefault();var t=$('#rt').value.trim(),b=this.querySelector('[type=submit]');if(t.length<2&&!imgs.resp){msg($('#rErr'),'Escreva a sua mensagem.');return}b.disabled=true;
+    try{var j=await api({acao:'responder',id:c.id,txt:t,img:imgs.resp||undefined});upd(j.chamado);drawDet(j.chamado);msg($('#rErr'),'Mensagem enviada.',true)}catch(x){b.disabled=false;msg($('#rErr'),x.message)}};
   d.scrollIntoView({behavior:'smooth',block:'start'})}
 function upd(c){var i=lista.findIndex(function(x){return x.id===c.id});if(i>=0)lista[i]=c;else lista.unshift(c);drawLista()}
 $('#lista').addEventListener('click',function(e){var it=e.target.closest('.item');if(it)drawDet(lista[+it.dataset.i])});
 $('#lista').addEventListener('keydown',function(e){if(e.key==='Enter'){var it=e.target.closest('.item');if(it)drawDet(lista[+it.dataset.i])}});
+async function entrar(){try{var j=await api({acao:'entrar'});if(j.trocar){show('#vTroca');$('#tp1').focus();return}
+    lista=j.chamados||[];$('#uNome').textContent='Olá, '+tt(j.nome).split(' ')[0];$('#uInfo').textContent='Matrícula '+j.m+(j.base?' · '+j.base:'');show('#vApp');drawLista()}
+  catch(x){show('#vLogin');msg($('#lErr'),x.message)}}
+async function boot(){var s=(await sb.auth.getSession()).data.session;if(!s){show('#vLogin');$('#lm').focus();return}
+  var am=s.user.app_metadata||{};if(!am.colab){show('#vStaff');return}entrar()}
 $('#fLogin').onsubmit=async function(e){e.preventDefault();var b=this.querySelector('[type=submit]');b.disabled=true;msg($('#lErr'),'');
-  cred={m:$('#lm').value.replace(/\D/g,''),nasc:$('#ln').value};
-  try{var j=await api({acao:'entrar'});lista=j.chamados||[];$('#uNome').textContent='Olá, '+tt(j.nome).split(' ')[0];$('#uMat').textContent=cred.m;$('#vLogin').hidden=true;$('#vApp').hidden=false;drawLista()}catch(x){cred=null;msg($('#lErr'),x.message)}b.disabled=false};
-$('#bNovo').onclick=function(){$('#vNovo').hidden=false;$('#vDet').hidden=true;$('#nd').focus()};
+  var m=$('#lm').value.replace(/\D/g,''),P=$('#lp').value;if(!m){msg($('#lErr'),'Informe a matrícula.');b.disabled=false;return}m=String(parseInt(m,10));
+  var E='colab'+m+DOM;try{var r=await sb.auth.signInWithPassword({email:E,password:P});
+    if(r.error&&/Invalid login/i.test(r.error.message)&&/^d\d+$/i.test(P)&&P.slice(1)===m){var a=await fetch(FN,{method:'POST',headers:{'content-type':'application/json',apikey:KEY},body:JSON.stringify({acao:'ativar',m:m,senha:'D'+m})});var j={};try{j=await a.json()}catch(x){}if(!a.ok)throw new Error(j.erro||'Matrícula ou senha incorretas.');r=await sb.auth.signInWithPassword({email:E,password:'D'+m})}
+    if(r.error)throw new Error(/Invalid login/i.test(r.error.message)?'Matrícula ou senha incorretas. Esqueceu a senha? Peça ao RH para redefinir.':/rate|security/i.test(r.error.message)?'Muitas tentativas. Aguarde alguns minutos.':'Não foi possível entrar. Tente de novo.');
+    $('#fLogin').reset();await entrar()}catch(x){msg($('#lErr'),x.message)}b.disabled=false};
+$('#fTroca').onsubmit=async function(e){e.preventDefault();var b=this.querySelector('[type=submit]'),p1=$('#tp1').value,p2=$('#tp2').value;
+  if(p1!==p2){msg($('#tErr'),'As senhas não conferem.');return}if(p1.length<8||!/[A-Za-z]/.test(p1)||!/\d/.test(p1)){msg($('#tErr'),'A senha precisa ter pelo menos 8 caracteres, com letras e números.');return}
+  b.disabled=true;try{await api({acao:'trocar',senha:p1});var s=(await sb.auth.getSession()).data.session,em=s.user.email;await sb.auth.signOut();var r=await sb.auth.signInWithPassword({email:em,password:p1});if(r.error)throw new Error('Senha salva. Entre de novo com a nova senha.');$('#fTroca').reset();await entrar()}catch(x){msg($('#tErr'),x.message);if(/Entre de novo/.test(x.message))setTimeout(function(){location.replace('/sac')},1800)}b.disabled=false};
+$('#bNovo').onclick=function(){$('#vNovo').hidden=false;$('#vDet').hidden=true;imgs.novo=null;anexoUI('#nImgBox','novo');$('#nd').focus()};
 $('#bCanc').onclick=function(){$('#vNovo').hidden=true;msg($('#nErr'),'')};
-$('#bSair').onclick=function(){cred=null;lista=[];$('#vApp').hidden=true;$('#vNovo').hidden=true;$('#vDet').hidden=true;$('#vLogin').hidden=false;$('#fLogin').reset()};
 $('#fNovo').onsubmit=async function(e){e.preventDefault();var b=this.querySelector('[type=submit]'),d=$('#nd').value.trim(),t=$('#nt').value.replace(/\D/g,'');
   if(d.length<10){msg($('#nErr'),'Descreva a sua solicitação (mínimo de 10 caracteres).');return}if(t&&t.length<10){msg($('#nErr'),'Informe o telefone com DDD.');return}
-  b.disabled=true;try{var j=await api({acao:'abrir',setor:$('#ns').value,assunto:$('#na').value,desc:d,tel:t});upd(j.chamado);this.reset();assOpts();$('#vNovo').hidden=true;drawDet(j.chamado);msg($('#rErr'),'Chamado aberto. Guarde o protocolo '+j.chamado.protocolo+'.',true)}catch(x){msg($('#nErr'),x.message)}b.disabled=false};
+  b.disabled=true;try{var j=await api({acao:'abrir',setor:$('#ns').value,assunto:$('#na').value,desc:d,tel:t,img:imgs.novo||undefined});upd(j.chamado);this.reset();assOpts();imgs.novo=null;$('#vNovo').hidden=true;drawDet(j.chamado);msg($('#rErr'),'Chamado aberto. Guarde o protocolo '+j.chamado.protocolo+'.',true)}catch(x){msg($('#nErr'),x.message)}b.disabled=false};
+boot();
 })();
 </script>
 </body>

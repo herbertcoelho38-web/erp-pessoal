@@ -298,12 +298,12 @@ function loginUI(mode,msg,err){
   var el=document.getElementById('sbLogin');if(!el){el=document.createElement('div');el.id='sbLogin';document.body.appendChild(el)}
   var t={entrar:'Entrar',criar:'Primeiro acesso',esqueci:'Recuperar senha',nova:'Definir nova senha'}[mode];
   var f='<div class="box"><div class="hd"><b>DANLEX</b><span>SERVIÇOS</span><div style="margin-top:10px;font-weight:700">ERP de Pessoas · '+t+'</div></div><form id="sbF" autocomplete="on">';
-  if(mode!=='nova')f+='<label>E-mail<input type="email" id="sbE" required autocomplete="email"></label>';
+  if(mode!=='nova')f+='<label>'+(mode==='entrar'?'E-mail ou matrícula':'E-mail')+'<input type="'+(mode==='entrar'?'text':'email')+'" id="sbE" required autocomplete="username" autocapitalize="off" spellcheck="false"></label>';
   if(mode==='entrar'||mode==='criar'||mode==='nova')f+='<label>'+(mode==='entrar'?'Senha':'Nova senha (mínimo 8 caracteres)')+'<input type="password" id="sbP" required minlength="'+(mode==='entrar'?1:8)+'" autocomplete="'+(mode==='entrar'?'current-password':'new-password')+'"></label>';
   if(mode==='criar')f+='<p class="note" style="margin:0">Use o mesmo e-mail cadastrado pelo Master na tela Usuários. Você receberá um e-mail para confirmar o cadastro.</p>';
   if(msg)f+='<div class="okmsg">'+esc(msg)+'</div>';if(err)f+='<div class="err">'+esc(err)+'</div>';
   f+='<button type="submit" class="btn red block" id="sbGo">'+({entrar:'Entrar',criar:'Criar senha',esqueci:'Enviar link de recuperação',nova:'Salvar nova senha'}[mode])+'</button>';
-  if(mode==='entrar')f+='<p class="note" style="margin:0">Seu acesso e sua senha são criados pelo Master do ERP.</p><div class="lk"><button type="button" class="linkb" data-m="esqueci">Esqueci a senha</button></div>';
+  if(mode==='entrar')f+='<p class="note" style="margin:0">Equipe: use o e-mail e a senha criados pelo Master do ERP.<br><b>Colaborador:</b> entre com a sua matrícula. No primeiro acesso a senha é a letra D seguida da matrícula (ex.: D12345) e você vai criar uma senha nova. O acesso do colaborador é só para o SAC.</p><div class="lk"><button type="button" class="linkb" data-m="esqueci">Esqueci a senha</button></div>';
   else if(mode!=='nova')f+='<div class="lk"><button type="button" class="linkb" data-m="entrar">Voltar para o login</button></div>';
   else f+='<div class="lk"><button type="button" class="linkb" id="sbCanc">Cancelar</button></div>';
   f+='</form></div>';el.innerHTML=f;el.hidden=false;
@@ -313,14 +313,22 @@ function loginUI(mode,msg,err){
   document.getElementById('sbF').onsubmit=async function(e){e.preventDefault();var bt=document.getElementById('sbGo');bt.disabled=true;
     var E=em?em.value.trim().toLowerCase():'',pe=document.getElementById('sbP'),P=pe?pe.value:'',r;
     try{
+      if(mode==='entrar'&&/^\d+$/.test(E)){await colabLogin(E,P);return}
       if(mode==='entrar'){r=await sb.auth.signInWithPassword({email:E,password:P});if(r.error)throw r.error;location.reload()}
       else if(mode==='criar'){r=await sb.auth.signUp({email:E,password:P,options:{emailRedirectTo:location.origin+location.pathname}});if(r.error)throw r.error;
         if(r.data.session)location.reload();else loginUI('entrar','Enviamos um e-mail para '+E+'. Abra o link de confirmação e depois entre com sua senha.')}
       else if(mode==='esqueci'){r=await sb.auth.resetPasswordForEmail(E,{redirectTo:location.origin+location.pathname});if(r.error)throw r.error;loginUI('entrar','Se o e-mail estiver cadastrado, você receberá um link para criar uma nova senha.')}
       else if(mode==='nova'){r=await sb.auth.updateUser({password:P});if(r.error)throw r.error;history.replaceState(null,'',location.pathname);location.reload()}
     }catch(x){var m=String(x&&x.message||x);bt.disabled=false;
-      loginUI(mode,null,/Invalid login/i.test(m)?'E-mail ou senha incorretos.':/not confirmed/i.test(m)?'Confirme o cadastro pelo link enviado ao seu e-mail.':/already registered/i.test(m)?'Este e-mail já tem senha. Use Entrar ou Esqueci a senha.':/rate limit|security purposes/i.test(m)?'Muitas tentativas. Aguarde alguns minutos e tente de novo.':/Password should/i.test(m)?'A senha precisa ter pelo menos 8 caracteres.':'Não foi possível concluir: '+m)}};
+      loginUI(mode,null,x&&x.colab?m:/Invalid login/i.test(m)?'E-mail ou senha incorretos.':/not confirmed/i.test(m)?'Confirme o cadastro pelo link enviado ao seu e-mail.':/already registered/i.test(m)?'Este e-mail já tem senha. Use Entrar ou Esqueci a senha.':/rate limit|security purposes/i.test(m)?'Muitas tentativas. Aguarde alguns minutos e tente de novo.':/Password should/i.test(m)?'A senha precisa ter pelo menos 8 caracteres.':'Não foi possível concluir: '+m)}};
 }
+var FN_SAC=SB_URL+'/functions/v1/erp-sac';
+window.__sacFn=async function(b){var s=(await sb.auth.getSession()).data.session;var r=await fetch(FN_SAC,{method:'POST',headers:{'content-type':'application/json',apikey:SB_KEY,authorization:s?'Bearer '+s.access_token:''},body:JSON.stringify(b)});var j={};try{j=await r.json()}catch(e){}if(!r.ok||j.erro){var e=new Error(j.erro||'Não foi possível conectar. Tente de novo.');e.status=r.status;throw e}return j};
+function ce(t){var e=new Error(t);e.colab=1;return e}
+async function colabLogin(mm,P){var m=String(parseInt(mm,10)),E='colab'+m+'@danlexservicos.com.br',r=await sb.auth.signInWithPassword({email:E,password:P});
+  if(r.error&&/Invalid login/i.test(r.error.message)&&/^d\d+$/i.test(P)&&P.slice(1)===m){var a=await fetch(FN_SAC,{method:'POST',headers:{'content-type':'application/json',apikey:SB_KEY},body:JSON.stringify({acao:'ativar',m:m,senha:'D'+m})});var j={};try{j=await a.json()}catch(e){}if(!a.ok){throw ce(j.erro||'Matrícula ou senha incorretas.')}r=await sb.auth.signInWithPassword({email:E,password:'D'+m})}
+  if(r.error)throw ce(/Invalid login/i.test(r.error.message)?'Matrícula ou senha incorretas. Esqueceu a senha? Peça ao RH para redefinir.':r.error.message);location.replace('/sac')}
+window.__colabLogin=colabLogin;
 /* banco: coleções e documentos com atualização em tempo real */
 var subs={},cache={},channels={},loaded={};
 function snapOf(col){var c=cache[col]||{};return {docs:Object.keys(c).map(function(id){return {id:id,exists:true,data:function(){return c[id]}}})}}
@@ -384,6 +392,7 @@ async function boot(){
   sb.auth.onAuthStateChange(function(ev){if(ev==='PASSWORD_RECOVERY')loginUI('nova')});
   if(!s){if(document.body)loginUI('entrar');else document.addEventListener('DOMContentLoaded',function(){loginUI('entrar')});return}
   var u=s.user,em=(u.email||'').toLowerCase();
+  if(u.app_metadata&&u.app_metadata.colab){location.replace('/sac');return}
   var user={me:async function(){return {id:u.id,email:em,name:(u.user_metadata&&u.user_metadata.nome)||(em===OWNER?'Herbert Coelho':em.split('@')[0]),isOwner:em===OWNER,canEdit:true}},can:async function(){return true}};
   window.claude={use:async function(n){return n==='db'?db:n==='user'?user:n==='downloads'?downloads:null}};
   window.__sbSair=async function(){await sb.auth.signOut();location.reload()};
