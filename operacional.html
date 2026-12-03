@@ -374,6 +374,7 @@ setInterval(__verCheck,180000);document.addEventListener('visibilitychange',func
 function opAllowed(em,users,cfg){em=(em||'').toLowerCase();if(em===OWNER)return true;var u=(users||[]).filter(function(x){return (x.email||'').toLowerCase()===em})[0];if(!u)return false;var p=u.perfil,c=(cfg&&cfg.op)||{},m=c.modo||'master';
   if(m==='todos')return true;if(m==='master')return p==='master';if(m==='master_editor')return p==='master'||p==='editor'||p==='almox';if(m==='lista')return p==='master'||(c.usuarios||[]).map(function(x){return (x||'').toLowerCase()}).indexOf(em)>=0;return false}
 window.__opAllowed=opAllowed;
+window.__erpNext=async function(nome){var r=await sb.rpc('erp_next',{nome:nome});if(r.error)throw r.error;return r.data};
 window.__pesTransf=async function(){var q=sb.from('erp_docs').select('id,data').eq('col','base');if(q.like)q=q.like('id','o%');var r=await q;return ((r&&r.data)||[]).filter(function(x){return /^o[TC]_/.test(x.id)})};
 window.__modInfo=async function(){var s=(await sb.auth.getSession()).data.session;if(!s)return null;var em=(s.user.email||'').toLowerCase();
   var r=await sb.from('erp_docs').select('id,data').eq('col','acessos');var L={},M={};(r.data||[]).forEach(function(x){if(x.id==='lista')L=x.data;if(x.id==='modulos')M=x.data});return {email:em,users:L.users||[],cfg:M,op:opAllowed(em,L.users||[],M)}};
@@ -1180,9 +1181,9 @@ function estoqueSaldo(){var it={};Object.keys(S.items).forEach(function(id){var 
 function movList(){return Object.keys(S.mov).map(function(id){var m=Object.assign({id:id},S.mov[id]);var i=S.items[m.item]||{};m.cod=i.cod||'';m.desc=i.desc||'(item excluído)';m.cat=i.cat||'';m.tam=i.tam||'';return m}).filter(function(m){var central=m.tipo==='ENTRADA'||m.tipo==='AJUSTE';
   if(central)return S.role.bases==='*'&&!S.f.bases.size&&fP(m.data);return fB(m.b)&&fP(m.data)&&fT(m.colab||'',m.mat||'')})}
 function vEstoque(){
-  var ed=can('estoque'),tabs=[['saldo',S.role.bases==='*'?'Saldo em estoque':'Recebido pela base'],['movs','Movimentações e rastreabilidade']];if(ed)tabs.push(['lancar','Novo lançamento']);if(can('itens'))tabs.push(['itens','Cadastro de itens']);
+  var ed=can('estoque'),tabs=[['saldo',S.role.bases==='*'?'Saldo em estoque':'Recebido pela base'],['movs','Movimentações e rastreabilidade']];if(ed)tabs.push(['lancar','Novo lançamento']);if(can('itens'))tabs.push(['itens','Cadastro de itens']);tabs.push(['sol','Solicitações de materiais'+(S.role.perfil==='master'&&smPend()?' ('+smPend()+')':'')]);
   if((!ed&&S.ui.sub.estoque==='lancar')||(!can('itens')&&S.ui.sub.estoque==='itens'))S.ui.sub.estoque='saldo';
-  var h=subtabs('estoque',tabs),s=S.ui.sub.estoque,es=estoqueSaldo(),ml=movList();
+  var h=subtabs('estoque',tabs),s=S.ui.sub.estoque;if(s==='sol')return h+vSolMat();var es=estoqueSaldo(),ml=movList();
   var pe=0,ps=0,pd=0;ml.forEach(function(m){if(m.tipo==='ENTRADA')pe+=+m.qtd;else if(m.tipo==='SAIDA')ps+=+m.qtd;else if(m.tipo==='DEVOLUCAO')pd+=+m.qtd});
   h+='<div class="kpis">'+kpi('Itens cadastrados',int(es.length),es.filter(function(i){return i.cat==='UNIFORME'}).length+' uniformes · '+es.filter(function(i){return i.cat!=='UNIFORME'}).length+' materiais',{lead:true})+kpi('Saldo total',int(es.reduce(function(t,i){return t+Math.max(0,i.saldo)},0)),'unidades disponíveis')+kpi('Entradas no período',int(pe),perTxt())+kpi('Saídas para bases',int(ps),'no período')+kpi('Devoluções',int(pd),'no período')+kpi('Abaixo do mínimo',int(es.filter(function(i){return i.min>0&&i.saldo<i.min}).length),'itens para repor')+'</div>';
   if(!es.length&&s!=='itens')h+='<div class="notice">Nenhum item cadastrado ainda.'+(ed?' Comece em <b>Cadastro de itens</b> e depois registre as entradas em <b>Novo lançamento</b>.':' O almoxarifado ainda não cadastrou itens.')+'</div>';
@@ -1614,6 +1615,67 @@ document.addEventListener('change',function(e){var t=e.target;if(!t)return;
   if(t.id==='telFile'&&t.files&&t.files[0]){var fl=t.files[0];t.value='';telImport(fl);return}
   if(t.id==='telFB'){var f=t.form,v=formVals(f);S.ui.tel=Object.assign({},S.ui.tel||{},{b:v.b,m:'',n:'',tel:v.tel,imei:v.imei,ob:v.ob});render();return}
   if(t.id==='telFC'&&t.value){var p=t.value.split('|'),fm=t.form;fm.querySelector('[name=m]').value=p[0]||'';fm.querySelector('[name=n]').value=p.slice(1).join('|');return}});
+var SM_ST={PENDENTE:['wa','Aguardando aprovação do Master'],APROVADA:['ok','Aprovada'],REPROVADA:['no','Reprovada'],ATENDIDA:['ok','Atendida']};
+function smList(){var M=S.sm||{};return Object.keys(M).map(function(id){return Object.assign({id:id},M[id])}).filter(function(r){return r&&r.num&&inScope(r.b)})}
+function smPend(){return smList().filter(function(r){return r.st==='PENDENTE'}).length}
+function smNovo(){return {b:'',itens:[{item:'',desc:'',cat:'MATERIAL',tam:'',qtd:1}],obs:''}}
+function smSync(){var f=$('#fSm');if(!f)return;var v=S.ui.smf||(S.ui.smf=smNovo());v.b=f.querySelector('[name=b]').value;v.obs=f.querySelector('[name=obs]').value;
+  f.querySelectorAll('.smrow').forEach(function(r,i){var it=v.itens[i];if(!it)return;it.item=r.querySelector('[data-k=item]').value;var dd=r.querySelector('[data-k=desc]'),cc=r.querySelector('[data-k=cat]'),tt=r.querySelector('[data-k=tam]');it.desc=dd?dd.value:'';it.cat=cc?cc.value:it.cat;it.tam=tt?tt.value:'';it.qtd=r.querySelector('[data-k=qtd]').value})}
+function smQt(r){return (r.itens||[]).reduce(function(t,i){return t+(+i.qtd||0)},0)}
+function vSolMat(){var isM=S.role.perfil==='master',L=smList(),bs=S.D.bases.filter(inScope),q=S.ui.q;
+  if(!S.ui.smf)S.ui.smf=smNovo();var v=S.ui.smf;if(!v.b||!inScope(v.b))v.b=bs.length===1?bs[0]:(v.b&&inScope(v.b)?v.b:'');
+  var cnt=function(st){return L.filter(function(r){return r.st===st}).length};
+  var h='<div class="kpis">'+kpi('Aguardando aprovação',int(cnt('PENDENTE')),isM?'aguardando a sua decisão':'aguardando o Master',{lead:true})+kpi('Aprovadas',int(cnt('APROVADA')),'a atender pelo almoxarifado')+kpi('Atendidas',int(cnt('ATENDIDA')),'entregues às bases')+kpi('Reprovadas',int(cnt('REPROVADA')),'não atendidas')+'</div>';
+  var its=Object.keys(S.items||{}).map(function(id){return Object.assign({id:id},S.items[id])}).filter(function(i){return i.ativo!==false&&i.desc}).sort(function(a,b){return (a.cod||'')<(b.cod||'')?-1:1});
+  if(bs.length){
+    h+='<form id="fSm" class="card hl" autocomplete="off"><header><div><h2>Nova solicitação de material</h2><p>O número é gerado automaticamente ao enviar. A solicitação só é atendida depois da aprovação do Master.</p></div></header>'+
+      '<div class="form f4"><label>Base<select name="b" required><option value="">Selecione</option>'+bs.map(function(x){return '<option value="'+esc(x)+'"'+(x===v.b?' selected':'')+'>'+esc(title(x))+'</option>'}).join('')+'</select></label></div>'+
+      '<div class="tbx" style="margin-top:10px"><table><thead><tr><th style="width:34%">Item do estoque</th><th>Descrição</th><th>Tipo</th><th>Tamanho</th><th class="r" style="width:90px">Qtd.</th><th></th></tr></thead><tbody>'+
+      v.itens.map(function(it,i){var cat=it.item&&S.items[it.item]?S.items[it.item]:null;
+        return '<tr class="smrow"><td><select data-k="item" data-smi="'+i+'"><option value="">Outro item (descrever)</option>'+its.map(function(x){return '<option value="'+esc(x.id)+'"'+(x.id===it.item?' selected':'')+'>'+esc((x.cod?x.cod+' · ':'')+x.desc+(x.tam?' · '+x.tam:''))+'</option>'}).join('')+'</select></td>'+
+          (cat?'<td>'+esc(cat.desc)+'</td><td>'+esc(cat.cat==='UNIFORME'?'Uniforme':'Material')+'</td><td>'+esc(cat.tam||'—')+'</td>':
+          '<td><input type="text" data-k="desc" value="'+esc(it.desc||'')+'" placeholder="Descreva o item"></td><td><select data-k="cat"><option value="MATERIAL"'+(it.cat!=='UNIFORME'&&it.cat!=='EPI'?' selected':'')+'>Material</option><option value="UNIFORME"'+(it.cat==='UNIFORME'?' selected':'')+'>Uniforme</option><option value="EPI"'+(it.cat==='EPI'?' selected':'')+'>EPI</option></select></td><td><input type="text" data-k="tam" value="'+esc(it.tam||'')+'" placeholder="Opcional" style="max-width:110px"></td>')+
+          '<td class="r"><input type="number" data-k="qtd" min="1" step="1" value="'+esc(it.qtd||1)+'" style="max-width:80px;text-align:center"></td><td><button type="button" class="btn xs" data-act="smRem" data-i="'+i+'" aria-label="Remover item">Remover</button></td></tr>'}).join('')+
+      '</tbody></table></div><div style="margin:8px 0 12px"><button type="button" class="btn sm" data-act="smAdd">+ Adicionar item</button></div>'+
+      '<div class="form f4"><label style="grid-column:span 3">Observação / justificativa<input type="text" name="obs" value="'+esc(v.obs||'')+'" placeholder="Ex.: reposição para novos técnicos"></label><div class="act"><button type="submit" class="btn red">Enviar solicitação</button></div></div></form>'}
+  var fl=q.smst||'';
+  h+=card('Solicitações de materiais','Acompanhe o número, os itens, o status e a aprovação de cada pedido.',
+    '<div class="form f4" style="margin-bottom:10px"><label>Status<select id="smSt">'+[['','Todos']].concat(Object.keys(SM_ST).map(function(k){return [k,SM_ST[k][1]]})).map(function(o){return '<option value="'+o[0]+'"'+(fl===o[0]?' selected':'')+'>'+esc(o[1])+'</option>'}).join('')+'</select></label></div>'+
+    table('solmat',[{k:'n',l:'Nº',f:function(r){return '<b>'+esc(r.num)+'</b>'},x:function(r){return r.num}},{k:'em',l:'Data',f:function(r){return dbr((r.em||'').slice(0,10))},x:function(r){return dbr((r.em||'').slice(0,10))}},{k:'b',l:'Base',f:function(r){return esc(title(r.b))}},{k:'porNome',l:'Solicitante'},
+      {k:'itx',l:'Itens',w:true,f:function(r){return (r.itens||[]).map(function(i){return esc(int(+i.qtd||0)+' × '+i.desc+(i.tam?' ('+i.tam+')':''))}).join('<br>')},x:function(r){return (r.itens||[]).map(function(i){return (+i.qtd||0)+' x '+i.desc+(i.tam?' ('+i.tam+')':'')+' ['+(i.cat||'')+']'}).join(' | ')}},
+      {k:'qt',l:'Qtd. total',r:true,f:function(r){return int(smQt(r))},x:function(r){return smQt(r)}},
+      {k:'st',l:'Status',f:function(r){var t=SM_ST[r.st]||['',r.st];return '<span class="st '+t[0]+'">'+esc(t[1])+'</span>'},x:function(r){return (SM_ST[r.st]||['',r.st])[1]}},
+      {k:'ap',l:'Aprovação',f:function(r){return r.ap?esc(r.ap.porNome||'')+'<br><small class="note">'+dbr((r.ap.em||'').slice(0,10))+'</small>':'<span class="note">—</span>'},x:function(r){return r.ap?(r.ap.porNome||'')+' '+dbr((r.ap.em||'').slice(0,10)):''}},
+      {k:'id',l:'',f:function(r){return '<button type="button" class="btn xs" data-act="smVer" data-id="'+esc(r.id)+'">Abrir</button>'},x:function(){return ''}}],
+      L.filter(function(r){return !fl||r.st===fl}).map(function(r){r.n=r.seq||0;return r}),{sort:{k:'n',d:-1},ps:30,title:'Solicitações de materiais'}),{id:'solmat'});
+  return h}
+async function saveSm(f){smSync();var v=S.ui.smf,b=v.b;if(!b||!inScope(b)){toast('Escolha a base.');return}
+  var itens=[],bad='';v.itens.forEach(function(it,i){var c=it.item&&S.items[it.item];var q=Math.round(+it.qtd||0);var d=c?c.desc:txt(it.desc).toUpperCase();if(!d&&!it.item&&!(+it.qtd>1))return;if(!d){bad='Descreva o item da linha '+(i+1)+'.';return}if(q<1){bad='Informe a quantidade da linha '+(i+1)+'.';return}
+    itens.push({item:c?it.item:'',cod:c?c.cod||'':'',desc:d,cat:c?(c.cat||'MATERIAL'):(it.cat||'MATERIAL'),tam:c?(c.tam||''):txt(it.tam).toUpperCase(),qtd:q})});
+  if(bad){toast(bad);return}if(!itens.length){toast('Inclua ao menos um item.');return}
+  var btn=f.querySelector('button[type=submit]');if(btn)btn.disabled=true;
+  try{var n;try{n=await window.__erpNext('sm')}catch(e){n=Object.keys(S.sm||{}).reduce(function(m,k){return Math.max(m,+(S.sm[k].seq)||0)},0)+1}
+    var num='SM-'+String(n).padStart(4,'0'),id='SM'+String(n).padStart(6,'0');
+    await put('solmat/'+id,{num:num,seq:n,b:b,itens:itens,obs:txt(v.obs),st:'PENDENTE',por:(S.me&&S.me.id)||'',porNome:myName(),em:new Date().toISOString()});
+    audLog('Estoque · solicitação de material',num+' · '+itens.length+' itens · '+itens.reduce(function(t,i){return t+i.qtd},0)+' un.',b);S.ui.smf=null;toast('Solicitação '+num+' enviada para aprovação','ok');render()}catch(x){if(btn)btn.disabled=false;toast(errMsg(x))}}
+function smVer(id){var r=(S.sm||{})[id];if(!r||!inScope(r.b))return;var isM=S.role.perfil==='master',p=S.role.perfil,t=SM_ST[r.st]||['',r.st];
+  var act='';if(isM&&r.st==='PENDENTE')act='<label style="display:block;margin-top:10px">Observação da decisão<input type="text" id="smObs" placeholder="Obrigatória para reprovar" style="width:100%"></label><div class="mfoot"><button type="button" class="btn" data-act="smReprov" data-id="'+esc(id)+'">Reprovar</button><button type="button" class="btn red" data-act="smAprov" data-id="'+esc(id)+'">Aprovar solicitação</button></div>';
+  else if(r.st==='APROVADA'&&(isM||p==='editor'||p==='almox'))act='<label style="display:block;margin-top:10px">Observação do atendimento<input type="text" id="smObs" placeholder="Ex.: entregue ao coordenador" style="width:100%"></label><div class="mfoot"><button type="button" class="btn red" data-act="smAtender" data-id="'+esc(id)+'">Marcar como atendida</button></div>';
+  if(isM)act+='<div class="mfoot" style="justify-content:flex-start"><button type="button" class="btn xs" data-act="smDel" data-id="'+esc(id)+'">Excluir solicitação</button></div>';
+  $('#layer').innerHTML='<div class="ovl" id="smov"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="smT" style="max-width:760px"><div class="mh"><div><h2 id="smT">Solicitação '+esc(r.num)+'</h2><p>'+esc(title(r.b))+' · '+esc(r.porNome||'')+' · '+new Date(r.em).toLocaleString('pt-BR')+'</p></div><button type="button" class="x" id="smclose" aria-label="Fechar">'+IC.x+'</button></div><div class="mb">'+
+    '<p><span class="st '+t[0]+'">'+esc(t[1])+'</span>'+(r.ap?' <span class="note">· '+(r.st==='REPROVADA'?'reprovada':'aprovada')+' por '+esc(r.ap.porNome||'')+' em '+new Date(r.ap.em).toLocaleString('pt-BR')+(r.ap.obs?' · '+esc(r.ap.obs):'')+'</span>':'')+(r.at?'<br><span class="note">Atendida por '+esc(r.at.porNome||'')+' em '+new Date(r.at.em).toLocaleString('pt-BR')+(r.at.obs?' · '+esc(r.at.obs):'')+'</span>':'')+'</p>'+
+    '<div class="tbx"><table><thead><tr><th>Código</th><th>Descrição</th><th>Tipo</th><th>Tamanho</th><th class="r">Qtd.</th></tr></thead><tbody>'+(r.itens||[]).map(function(i){return '<tr><td>'+esc(i.cod||'—')+'</td><td>'+esc(i.desc)+'</td><td>'+esc(i.cat==='UNIFORME'?'Uniforme':i.cat==='EPI'?'EPI':'Material')+'</td><td>'+esc(i.tam||'—')+'</td><td class="r">'+int(i.qtd)+'</td></tr>'}).join('')+'</tbody></table></div>'+
+    (r.obs?'<p class="note" style="margin-top:8px">Observação: '+esc(r.obs)+'</p>':'')+act+'</div></div></div>';
+  var cl=function(){$('#layer').innerHTML=''};$('#smclose').onclick=cl;$('#smov').onclick=function(e){if(e.target.id==='smov')cl()}}
+async function smAcao(a,id){var r=(S.sm||{})[id];if(!r)return;var o=$('#smObs')?txt($('#smObs').value):'',now=new Date().toISOString(),d=JSON.parse(JSON.stringify(r)),lbl;
+  if(a==='smReprov'&&!o){toast('Escreva o motivo da reprovação.');return}
+  if(a==='smAprov'){d.st='APROVADA';d.ap={por:(S.me&&S.me.id)||'',porNome:myName(),em:now,obs:o};lbl='aprovada'}
+  else if(a==='smReprov'){d.st='REPROVADA';d.ap={por:(S.me&&S.me.id)||'',porNome:myName(),em:now,obs:o};lbl='reprovada'}
+  else{d.st='ATENDIDA';d.at={por:(S.me&&S.me.id)||'',porNome:myName(),em:now,obs:o};lbl='atendida'}
+  try{await put('solmat/'+id,d);audLog('Estoque · solicitação '+lbl,d.num+(o?' · '+o:''),d.b);toast('Solicitação '+d.num+' '+lbl,'ok');$('#layer').innerHTML=''}catch(x){toast(errMsg(x))}}
+function smDel(id){var r=(S.sm||{})[id];if(!r||S.role.perfil!=='master')return;confirmBox('Excluir a solicitação '+r.num+'? Essa ação não pode ser desfeita.',async function(){try{await S.db.doc('solmat/'+id).delete();audLog('Estoque · solicitação excluída',r.num,r.b);$('#layer').innerHTML='';toast('Solicitação excluída','ok')}catch(x){toast(errMsg(x))}})}
+document.addEventListener('change',function(e){var t=e.target;if(!t)return;if(t.id==='smSt'){S.ui.q.smst=t.value;render();return}
+  if(t.closest&&t.closest('#fSm')){smSync();if(t.getAttribute('data-k')==='item'||t.name==='b')render()}});
 function confirmBox(msg,fn){$('#layer').innerHTML='<div class="ovl" id="cov"><div class="modal" role="alertdialog" aria-modal="true" style="max-width:460px"><div class="mh"><h2>Confirmar</h2></div><div class="mb"><p style="margin:0">'+esc(msg)+'</p><div class="mfoot"><button type="button" class="btn" id="cno">Cancelar</button><button type="button" class="btn red" id="cyes">Confirmar</button></div></div></div></div>';
   $('#cno').onclick=function(){$('#layer').innerHTML=''};$('#cyes').onclick=function(){$('#layer').innerHTML='';fn()};return true}
 
@@ -1650,6 +1712,11 @@ async function act(a,d,t){
   if(a==='itNovo'){S.ui.it=null;render();return}
   if(a==='delMov'){confirmBox('Excluir este lançamento de estoque?',async function(){var m=S.mov[d.id];try{await S.db.doc('estmov/'+d.id).delete();audLog('Estoque · lançamento excluído',(m&&m.tipo)+' · '+((S.items[m&&m.item]||{}).desc||'')+' · '+(m&&m.qtd),m&&m.b);toast('Lançamento excluído','ok')}catch(e){toast(errMsg(e))}});return}
   if(a==='verFoto'){verFoto(d.id);return}
+  if(a==='smAdd'){smSync();S.ui.smf.itens.push({item:'',desc:'',cat:'MATERIAL',tam:'',qtd:1});render();return}
+  if(a==='smRem'){smSync();S.ui.smf.itens.splice(+d.i,1);if(!S.ui.smf.itens.length)S.ui.smf.itens.push({item:'',desc:'',cat:'MATERIAL',tam:'',qtd:1});render();return}
+  if(a==='smVer'){smVer(d.id);return}
+  if(a==='smAprov'||a==='smReprov'||a==='smAtender'){smAcao(a,d.id);return}
+  if(a==='smDel'){smDel(d.id);return}
   if(a==='telEdit'){S.ui.tel=Object.assign({id:d.id},(S.tel||{})[d.id]);render();window.scrollTo(0,0);return}
   if(a==='telNovo'){S.ui.tel=d.id?{b:d.b||'',m:d.m||'',n:d.n||''}:null;render();if(d.id)window.scrollTo(0,0);return}
   if(a==='telDel'){telDel(d.id);return}
@@ -1667,7 +1734,7 @@ async function act(a,d,t){
   if(a==='uDel'){var us=(S.acc.users||[]).slice(),x=us[+d.id];confirmBox('Remover o acesso de '+(x&&x.nome)+'?',async function(){us.splice(+d.id,1);try{await put('acessos/lista',{users:us});audLog('Usuário removido',x.nome+' · '+(PERFIS[x.perfil]||x.perfil));toast('Usuário removido','ok')}catch(e){toast(errMsg(e))}});return}}
 document.addEventListener('change',function(e){var t=e.target;if(t&&t.name==='cat'&&t.form&&t.form.id==='fItem'&&!(S.ui.it&&S.ui.it.id)){var c=t.form.querySelector('[name=cod]');if(c)c.value=nextCod(t.value)}});
 document.addEventListener('submit',function(e){var f=e.target;if(!f.id||f.id==='codeForm')return;e.preventDefault();
-  if(f.id==='fMov')saveMov(f);else if(f.id==='fItem')saveItem(f);else if(f.id==='fComb')saveComb(f);else if(f.id==='fColab')saveColab(f);else if(f.id==='fUser')saveUser(f);else if(f.id==='fTel')saveTel(f)});
+  if(f.id==='fMov')saveMov(f);else if(f.id==='fItem')saveItem(f);else if(f.id==='fComb')saveComb(f);else if(f.id==='fColab')saveColab(f);else if(f.id==='fUser')saveUser(f);else if(f.id==='fTel')saveTel(f);else if(f.id==='fSm')saveSm(f)});
 async function saveUser(f){var v=formVals(f),us=((S.acc&&S.acc.users)||[]).slice(),e=S.ui.ucfg||{};
   var o={nome:txt(v.nome),email:txt(v.email).toLowerCase(),perfil:v.perfil,bases:v.bases||[],codigo:e.codigo||genCode()};if(e.id)o.id=e.id;else if(e.idx!=null&&us[e.idx]&&us[e.idx].id)o.id=us[e.idx].id;
   if(o.perfil==='gestor'&&!o.bases.length){toast('Escolha ao menos uma base para o gestor.');return}
@@ -1742,7 +1809,7 @@ async function init(){
   var lost=function(){fail('Conexão perdida','Recarregue a página para ver os dados atualizados.')};
   var coll=function(name,target,flag,dirty){S.db.collection(name).onSnapshot(function(snap){var o={};snap.docs.forEach(function(d){if(d.exists)o[d.id]=d.data()});S[target]=o;if(flag){S.ld[flag]=true;ready()}else if(S.ld.acc&&S.ld.imp)schedule(dirty)},flag?lost:function(){})};
   S.db.doc('acessos/lista').onSnapshot(function(d){S.acc=d.exists?d.data():{users:[]};S.ld.acc=true;ready()},lost);
-  coll('imp','imp','imp',true);coll('importacoes','impIdx',null,false);coll('estitens','items',null,false);coll('estmov','mov',null,true);coll('comb','comb',null,true);coll('frotacolab','fcol',null,true);coll('tel','tel',null,false);
+  coll('imp','imp','imp',true);coll('importacoes','impIdx',null,false);coll('estitens','items',null,false);coll('estmov','mov',null,true);coll('comb','comb',null,true);coll('frotacolab','fcol',null,true);coll('tel','tel',null,false);coll('solmat','sm',null,false);
   var pesLoad=function(){if(!window.__pesTransf)return;window.__pesTransf().then(function(a){var o={};a.forEach(function(x){o[x.id]=x.data});var sig=JSON.stringify(o);if(sig===S._pesSig)return;S._pesSig=sig;S.pesT=o;if(S.ld.acc&&S.ld.imp)schedule(true)},function(){})};pesLoad();setInterval(pesLoad,60000);window.addEventListener('focus',pesLoad);coll('solicitacoes','reqs',null,false);
   S.db.doc('cfg/bases').onSnapshot(function(d){S.cfg=d.exists?d.data():{};if(S.ld.acc&&S.ld.imp)schedule(false)},function(){});
 }

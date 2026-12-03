@@ -572,7 +572,7 @@ var ErpParser = (function () {
 #sbLogin input{padding:10px 12px;font-size:15px}
 #sbLogin .lk{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 </style>
-<script>window.__VER="20261203104716";</script>
+<script>window.__VER="20261203114456";</script>
 <script>
 /* ---- ERP de Pessoas · camada Supabase (login e banco) ---- */
 (function(){
@@ -662,6 +662,7 @@ setInterval(__verCheck,180000);document.addEventListener('visibilitychange',func
 function opAllowed(em,users,cfg){em=(em||'').toLowerCase();if(em===OWNER)return true;var u=(users||[]).filter(function(x){return (x.email||'').toLowerCase()===em})[0];if(!u)return false;var p=u.perfil,c=(cfg&&cfg.op)||{},m=c.modo||'master';
   if(m==='todos')return true;if(m==='master')return p==='master';if(m==='master_editor')return p==='master'||p==='editor'||p==='almox';if(m==='lista')return p==='master'||(c.usuarios||[]).map(function(x){return (x||'').toLowerCase()}).indexOf(em)>=0;return false}
 window.__opAllowed=opAllowed;
+window.__erpNext=async function(nome){var r=await sb.rpc('erp_next',{nome:nome});if(r.error)throw r.error;return r.data};
 window.__pesTransf=async function(){var q=sb.from('erp_docs').select('id,data').eq('col','base');if(q.like)q=q.like('id','o%');var r=await q;return ((r&&r.data)||[]).filter(function(x){return /^o[TC]_/.test(x.id)})};
 window.__modInfo=async function(){var s=(await sb.auth.getSession()).data.session;if(!s)return null;var em=(s.user.email||'').toLowerCase();
   var r=await sb.from('erp_docs').select('id,data').eq('col','acessos');var L={},M={};(r.data||[]).forEach(function(x){if(x.id==='lista')L=x.data;if(x.id==='modulos')M=x.data});return {email:em,users:L.users||[],cfg:M,op:opAllowed(em,L.users||[],M)}};
@@ -720,11 +721,11 @@ function addCnt(t,s){for(var k in s)t[k]=(t[k]||0)+s[k];return t}
 
 /* ---------- estado ---------- */
 var S={db:null,user:null,dl:null,me:null,owner:false,platAdmin:false,canWrite:null,
-  docs:{},info:null,vagas:{},vcfg:null,fer:{},acc:null,lanc:{},transf:{},colab:{},ld:{base:false,acc:false,lanc:false},failed:null,
+  docs:{},info:null,vagas:{},sac:{},sacCfg:null,vcfg:null,fer:{},acc:null,lanc:{},transf:{},colab:{},ld:{base:false,acc:false,lanc:false},failed:null,
   role:null,D:null,f:newF(),view:'painel',dq:'',
   ui:{pm:null,pmode:'grade',pdia:null,cpage:0,csort:{k:'n',d:1},bl:{ativos:true},fw:90,fall:false,medT:'',medPage:0,bhq:'',ucfg:null,blN:30}};
 function newF(){return {q:'',colab:null,meses:new Set(),bases:new Set(),sit:'',deps:new Set(),de:'',ate:''}}
-var VIEWS=[['painel','Painel'],['presenca','Presença'],['batidas','Batidas de ponto'],['colaboradores','Colaboradores'],['vagas','Vagas'],['turnover','Turnover'],['banco-horas','Banco de horas'],['medidas','Medidas disciplinares'],['black-list','Black list'],['ferias','Férias'],['auditoria','Auditoria'],['usuarios','Usuários']];
+var VIEWS=[['painel','Painel'],['presenca','Presença'],['batidas','Batidas de ponto'],['colaboradores','Colaboradores'],['vagas','Vagas'],['sac','SAC'],['turnover','Turnover'],['banco-horas','Banco de horas'],['medidas','Medidas disciplinares'],['black-list','Black list'],['ferias','Férias'],['auditoria','Auditoria'],['usuarios','Usuários']];
 var PERFIS={master:'Master',editor:'Editor',gestor:'Gestor de base'};
 
 /* ---------- perfis e permissões ---------- */
@@ -921,7 +922,7 @@ document.addEventListener('click',function(e){if(!e.target.closest('.search'))$$
 document.addEventListener('keydown',function(e){if(e.key==='Escape'){$$('.sugg').forEach(function(b){b.hidden=true});closePop();if(!(imp&&imp.busy))closeLayer()}});
 
 /* ---------- navegação ---------- */
-function allowedViews(){return VIEWS.filter(function(v){if(v[0]==='vagas')return vagasOn();return (v[0]!=='usuarios'&&v[0]!=='auditoria')||can('users')})}
+function allowedViews(){return VIEWS.filter(function(v){if(v[0]==='vagas'||v[0]==='sac')return vagasOn();return (v[0]!=='usuarios'&&v[0]!=='auditoria')||can('users')})}
 function setView(v){if(!allowedViews().some(function(x){return x[0]===v}))v='painel';S.view=v;if(location.hash!=='#'+v){try{history.replaceState(null,'','#'+v)}catch(e){location.hash=v}}render();window.scrollTo(0,0)}
 window.addEventListener('hashchange',function(){var v=location.hash.slice(1);if(v&&v!==S.view)setView(v)});
 $('#tabs').addEventListener('click',function(e){var b=e.target.closest('button');if(b)setView(b.dataset.v)});
@@ -938,13 +939,13 @@ function render(){
     drawHero();return}
   $('#side').querySelectorAll('.sec.fx').forEach(function(s){s.hidden=false});
   var tv=allowedViews();if(!tv.some(function(x){return x[0]===S.view}))S.view='painel';
-  $('#tabs').hidden=false;$('#tabs').innerHTML=tv.map(function(v){return '<button type="button" data-v="'+v[0]+'" class="'+(S.view===v[0]?'on':'')+'"'+(S.view===v[0]?' aria-current="page"':'')+'>'+v[1]+'</button>'}).join('');
+  $('#tabs').hidden=false;$('#tabs').innerHTML=tv.map(function(v){return '<button type="button" data-v="'+v[0]+'" class="'+(S.view===v[0]?'on':'')+'"'+(S.view===v[0]?' aria-current="page"':'')+'>'+v[1]+'</button>'}).join('');drawSacBadge();
   if(!S.D){view.innerHTML='<div class="empty"><h2>Carregando</h2><p>Buscando os dados salvos no ERP.</p></div>';return}
   try{renderFilters();drawHero()}catch(e){try{console.error(e)}catch(x){}}
   drawModBar();if(!S._jump){S._jump=1;try{var jc=JSON.parse(sessionStorage.getItem('erp_colab')||'null');if(jc){sessionStorage.removeItem('erp_colab');var jk=Object.keys(S.D.C).filter(function(k){var o=S.D.C[k];return (jc.m&&o.m===jc.m)||(jc.n&&nk(o.n)===nk(jc.n))})[0];if(jk)setTimeout(function(){openColab(jk)},50);else setTimeout(function(){toast('Colaborador '+(jc.n||jc.m)+' não encontrado no cadastro de pessoas.')},50)}}catch(e){}}
   if(!S.D.months.length&&!S.D.cad.length&&S.view!=='usuarios'&&S.view!=='vagas'){
     view.innerHTML='<div class="empty"><h2>Nenhuma base carregada</h2><p>'+(can('import')?'Use <b>Importar planilha</b> na barra lateral. O ERP lê todas as abas do arquivo: presença de cada mês, colaboradores ativos e desligados, banco de horas e medidas disciplinares.':'A base ainda não foi carregada. Um usuário Master ou Editor precisa importar a planilha.')+'</p></div>';return}
-  var fn={painel:vPainel,presenca:vPresenca,colaboradores:vColab,turnover:vTurnover,'banco-horas':vBanco,medidas:vMedidas,'black-list':vBlack,ferias:vFerias,auditoria:vAuditoria,batidas:vBatidas,vagas:vVagas,usuarios:vUsuarios}[S.view];
+  var fn={painel:vPainel,presenca:vPresenca,colaboradores:vColab,turnover:vTurnover,'banco-horas':vBanco,medidas:vMedidas,'black-list':vBlack,ferias:vFerias,auditoria:vAuditoria,batidas:vBatidas,vagas:vVagas,sac:vSac,usuarios:vUsuarios}[S.view];
   try{view.innerHTML=fn()}catch(e){try{console.error(e)}catch(x){}view.innerHTML='<div class="empty"><h2>Sem dados para exibir</h2><p>Ajuste os filtros ou recarregue a página.</p></div>';return}
   if(S.view==='colaboradores'){var bi=$('#bigq');if(bi)wireSearch(bi,$('#bigsugg'),function(k){openColab(k)});var ei=$('#editq');if(ei)wireSearch(ei,$('#editsugg'),function(k){var o=S.D.C[k];if(o)colabForm(o)})}
   if(S.view==='usuarios')wireUsers();
@@ -1618,6 +1619,77 @@ function vFilt(){var st=S.ui.vgSt||'',q=nk(S.ui.vgQ||''),tm=S.ui.vgTm||'';
     if(q&&nk([v.cargo,v.regiao,v.base,v.solic&&v.solic.nome,v.num,v.subst].join(' ')).indexOf(q)<0)return false;
     if(hasPer()&&!dayIn((v.criadoEm||'').slice(0,10)))return false;return true}).sort(function(a,b){return (b.criadoEm||'')<(a.criadoEm||'')?-1:1})}
 function vagaPill(s){var x=VSTL[s]||[s,s,''];return '<span class="st '+x[2]+'">'+esc(x[1])+'</span>'}
+/* ================= SAC ================= */
+var SAC_SETOR={ADMINISTRATIVO:'Administrativo',RH:'RH',DP:'DP',OPERACIONAL:'Operacional'};
+var SAC_ASS={ADMINISTRATIVO:['BENEFÍCIOS','PREMIAÇÕES','FOLHA DE PAGAMENTO','PERICULOSIDADE','OUTROS'],RH:['BENEFÍCIOS','PREMIAÇÕES','FOLHA DE PAGAMENTO','PERICULOSIDADE','OUTROS'],DP:['BENEFÍCIOS','PREMIAÇÕES','FOLHA DE PAGAMENTO','PERICULOSIDADE','OUTROS'],OPERACIONAL:['UNIFORMES','EPIS','OUTROS']};
+var SAC_ST={ABERTO:['Aberto','wa'],ATENDIMENTO:['Em atendimento','wa'],AGUARDANDO:['Aguardando colaborador',''],RESOLVIDO:['Resolvido','ok']};
+function sacAss(a){return a==='EPIS'?'EPIs':title(a)}
+function sacSla(){return (S.sacCfg&&+S.sacCfg.slaDias)||5}
+function sacTel(t){var d=String(t||'').replace(/\D/g,'');return d.length===11?'('+d.slice(0,2)+') '+d.slice(2,7)+'-'+d.slice(7):d.length===10?'('+d.slice(0,2)+') '+d.slice(2,6)+'-'+d.slice(6):String(t||'')}
+function sacBase(c){var x=S.D&&S.D.C&&c.m?S.D.C['M'+c.m]:null;return (x&&x.base)||c.base||''}
+function sacDias(c){return +c.sla>0?+c.sla:sacSla()}
+function sacAddD(iso,n){var d=new Date(iso.slice(0,10)+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)}
+function sacPrazo(c){return c.criadoEm?sacAddD(c.criadoEm,sacDias(c)):''}
+function sacSlaSt(c){var p=sacPrazo(c),fim=c.st==='RESOLVIDO'?(c.encEm||'').slice(0,10):todayISO();if(!p)return ['—',''];if(fim>p)return [c.st==='RESOLVIDO'?'Resolvido fora do prazo':'Atrasado','no'];if(c.st==='RESOLVIDO')return ['Resolvido no prazo','ok'];return [fim===p?'Vence hoje':'No prazo',fim===p?'wa':'ok']}
+function sacList(){var r=S.role;return Object.keys(S.sac||{}).map(function(id){return Object.assign({id:id},S.sac[id])}).filter(function(c){if(!c.num)return false;if(r.bases==='*')return true;var b=sacBase(c);return !!b&&inScope(b)}).sort(function(a,b){return (b.seq||0)-(a.seq||0)})}
+function drawSacBadge(){var t=document.querySelector('#tabs [data-v="sac"],#tabs button[data-view="sac"]');if(!t||!S.role)return;var n=sacList().filter(function(c){return c.st==='ABERTO'}).length;t.textContent='SAC'+(n?' ('+n+')':'')}
+function vSac(){var all=sacList(),isM=S.role.perfil==='master',q=(S.ui.sacQ||'').toUpperCase(),fs=S.ui.sacSt||'',fse=S.ui.sacSe||'';
+  var L=all.filter(function(c){if(fs==='abertos'&&c.st==='RESOLVIDO')return false;if(fs==='atrasados'&&sacSlaSt(c)[1]!=='no')return false;if(fs&&SAC_ST[fs]&&c.st!==fs)return false;if(fse&&c.setor!==fse)return false;if(q&&[c.num,c.n,c.m,c.assunto,sacBase(c)].join(' ').toUpperCase().indexOf(q)<0)return false;return true});
+  S._exp=S._exp||{};S._exp.sac=L;var ab=all.filter(function(c){return c.st!=='RESOLVIDO'}),at=ab.filter(function(c){return sacSlaSt(c)[1]==='no'}),rs=all.filter(function(c){return c.st==='RESOLVIDO'}),
+    tm=rs.length?rs.reduce(function(t,c){return t+Math.max(0,(new Date(c.encEm)-new Date(c.criadoEm))/864e5)},0)/rs.length:0,np=rs.filter(function(c){return sacSlaSt(c)[1]==='ok'}).length;
+  var h='<section class="kpis">'+kpi('Chamados abertos',int(all.filter(function(c){return c.st==='ABERTO'}).length),'aguardando a primeira resposta','lead')+kpi('Em andamento',int(ab.length),'abertos, em atendimento ou aguardando')+kpi('Atrasados no SLA',int(at.length),'acima de '+sacSla()+' dias (padrão)')+
+    kpi('Resolvidos',int(rs.length),rs.length?pct(np/rs.length*100,0)+' dentro do SLA':'nenhum ainda')+kpi('Tempo médio de solução',rs.length?tm.toFixed(1).replace('.',',')+' d':'—','da abertura à resolução')+kpi('SLA padrão',sacSla()+' dias',S.sacCfg&&S.sacCfg.em?'definido por '+esc(S.sacCfg.por||'')+' em '+dbr(S.sacCfg.em.slice(0,10)):'padrão do sistema')+'</section>';
+  var link=location.origin+'/sac';
+  h+='<div class="notice">Portal do colaborador: <b>'+esc(link)+'</b> — o colaborador abre o chamado com a matrícula e a data de nascimento e acompanha pelo número do protocolo. <button type="button" class="btn sm" data-sac="copiar" style="margin-left:6px">Copiar link</button></div>';
+  var tools='<div class="tools"><button type="button" class="btn red sm" data-sac="novo">+ Abrir chamado</button>'+expTools('sac').replace('<div class="tools">','').replace(/<\/div>$/,'')+'</div>';
+  var bar='<div class="pper" style="margin-bottom:10px"><div class="seg2">'+[['','Todos'],['abertos','Em andamento'],['atrasados','Atrasados']].concat(Object.keys(SAC_ST).map(function(k){return [k,SAC_ST[k][0]]})).map(function(o){return '<button type="button" data-sacst="'+o[0]+'" class="'+(fs===o[0]?'on':'')+'">'+esc(o[1])+'</button>'}).join('')+'</div>'+
+    '<label>Setor<select id="sacSe"><option value="">Todos</option>'+Object.keys(SAC_SETOR).map(function(k){return '<option value="'+k+'"'+(fse===k?' selected':'')+'>'+SAC_SETOR[k]+'</option>'}).join('')+'</select></label>'+
+    '<label style="flex:1;min-width:200px">Buscar<input type="text" id="sacQ" value="'+esc(S.ui.sacQ||'')+'" placeholder="Nº, colaborador, matrícula, assunto ou base"></label>'+
+    (isM?'<label>SLA padrão (dias)<input type="number" id="sacSla" min="1" max="90" value="'+sacSla()+'" style="width:80px"></label><button type="button" class="btn sm" data-sac="sla">Salvar SLA</button>':'')+'</div>';
+  var tb=L.length?'<div class="tbx"><table><thead><tr><th>Nº</th><th>Aberto em</th><th>Colaborador</th><th>Base</th><th>Setor</th><th>Assunto</th><th>Status</th><th>Prazo (SLA)</th><th>Última interação</th><th></th></tr></thead><tbody>'+
+    L.map(function(c){var ss=sacSlaSt(c),lr=(c.msgs||[]).slice(-1)[0],st=SAC_ST[c.st]||[c.st,''];return '<tr class="'+(ss[1]==='no'&&c.st!=='RESOLVIDO'?'hot':'')+'"><td><b>'+esc(c.num)+'</b>'+(c.origem==='portal'?'<br><small class="note">portal</small>':'')+'</td><td>'+dbr((c.criadoEm||'').slice(0,10))+'</td><td>'+esc(title(c.n||''))+'<br><small class="note">'+esc(c.m||'')+'</small></td><td>'+esc(sacBase(c)||'—')+'</td><td>'+esc(SAC_SETOR[c.setor]||c.setor)+'</td><td>'+esc(sacAss(c.assunto||''))+'</td><td><span class="st '+st[1]+'">'+esc(st[0])+'</span></td><td>'+dbr(sacPrazo(c))+'<br><span class="st '+ss[1]+'">'+esc(ss[0])+'</span></td><td>'+(lr?esc(lr.por)+'<br><small class="note">'+new Date(lr.t).toLocaleString('pt-BR')+'</small>':'<span class="note">—</span>')+'</td><td><button type="button" class="btn sm" data-sac="abrir" data-id="'+esc(c.id)+'">Abrir</button></td></tr>'}).join('')+'</tbody></table></div>':
+    '<p class="note">'+(all.length?'Nenhum chamado nos filtros escolhidos.':'Nenhum chamado aberto ainda.')+'</p>';
+  return h+card('SAC · chamados dos colaboradores','Solicitações de Administrativo, RH, DP e Operacional. Gestores de base, Editores e o Master respondem; só o Master exclui e define o SLA.',bar+tb,tools)}
+function sacSave(c){var d=JSON.parse(JSON.stringify(c));delete d.id;var prev=S.sac[c.id];S.sac[c.id]=d;return S.db.doc('sac/'+c.id).set(d).catch(function(e){if(prev)S.sac[c.id]=prev;else delete S.sac[c.id];var x=new Error('x');x.uMsg=e&&e.code==='permission_denied'?'Seu perfil não tem permissão para esta ação.':'Não foi possível salvar. Tente de novo.';throw x})}
+function sacAssOpts(se,cur){return (SAC_ASS[se]||[]).map(function(a){return '<option value="'+a+'"'+(a===cur?' selected':'')+'>'+sacAss(a)+'</option>'}).join('')}
+function sacNovo(){var cs=Object.keys(S.D.C).map(function(k){return S.D.C[k]}).filter(function(c){return c.m&&c.base&&inScope(c.base)}).sort(function(a,b){return a.n<b.n?-1:1});
+  if(!cs.length){toast('Nenhum colaborador nas bases do seu perfil.');return}
+  modal('Abrir chamado no SAC',PERFIS[S.role.perfil]||'','<div class="form"><label class="full">Colaborador<select id="scC"><option value="">Selecione</option>'+cs.map(function(c){return '<option value="'+esc(c.k)+'">'+esc(title(c.n))+' · '+esc(c.m)+' · '+esc(c.base)+'</option>'}).join('')+'</select></label>'+
+    '<label>Setor<select id="scS">'+Object.keys(SAC_SETOR).map(function(k){return '<option value="'+k+'">'+SAC_SETOR[k]+'</option>'}).join('')+'</select></label><label>Assunto<select id="scA">'+sacAssOpts('ADMINISTRATIVO')+'</select></label>'+
+    '<label>Telefone para contato<input type="text" inputmode="tel" id="scT" placeholder="(11) 99999-9999"></label><label class="full">Descreva a solicitação<textarea id="scD" rows="4" style="width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:8px;font:inherit"></textarea></label></div>','Abrir chamado',
+    async function(){var c=S.D.C[$('#scC').value],d=$('#scD').value.trim(),t=$('#scT').value.replace(/\D/g,'');var e=function(m){var x=new Error('x');x.uMsg=m;throw x};if(!c)e('Selecione o colaborador.');if(d.length<10)e('Descreva a solicitação (mínimo de 10 caracteres).');if(t&&t.length<10)e('Informe o telefone com DDD.');
+      var n;try{n=await window.__erpNext('sac')}catch(x){n=Object.keys(S.sac).reduce(function(m,k){return Math.max(m,+S.sac[k].seq||0)},0)+1}
+      var now=new Date().toISOString(),o={id:'sac_'+String(n).padStart(6,'0'),num:'SAC-'+String(n).padStart(5,'0'),seq:n,m:c.m,n:c.n,base:c.base,tel:t,setor:$('#scS').value,assunto:$('#scA').value,desc:d,st:'ABERTO',origem:'erp',criadoEm:now,abertoPor:myName(),msgs:[]};
+      await sacSave(o);audLog({acao:'SAC · chamado aberto',base:c.base,det:o.num+' · '+c.n+' · '+SAC_SETOR[o.setor]+' / '+sacAss(o.assunto)});toast('Chamado '+o.num+' aberto','ok')});
+  $('#scS').onchange=function(){$('#scA').innerHTML=sacAssOpts(this.value)}}
+function sacAbrir(id){var c=S.sac[id];if(!c)return;c=Object.assign({id:id},c);var isM=S.role.perfil==='master',ss=sacSlaSt(c),st=SAC_ST[c.st]||[c.st,''];
+  var row=function(l,x){return '<div><span>'+l+'</span><b>'+(x||'—')+'</b></div>'};
+  var info='<div class="dgrid">'+row('Protocolo',esc(c.num))+row('Colaborador',esc(title(c.n))+' · '+esc(c.m))+row('Base',esc(sacBase(c)||''))+row('Telefone',esc(c.tel?sacTel(c.tel):''))+row('Setor',esc(SAC_SETOR[c.setor]||c.setor))+row('Assunto',esc(sacAss(c.assunto)))+
+    row('Aberto em',new Date(c.criadoEm).toLocaleString('pt-BR')+(c.origem==='portal'?' · pelo portal':' · por '+esc(c.abertoPor||'')))+row('Status','<span class="st '+st[1]+'" style="display:inline-block">'+esc(st[0])+'</span>')+row('Prazo (SLA)',dbr(sacPrazo(c))+' · '+sacDias(c)+' dias · <span class="st '+ss[1]+'" style="display:inline-block">'+esc(ss[0])+'</span>')+'</div>';
+  var thr='<div class="dsec"><h3>Solicitação</h3><div style="background:var(--surface-2);border-radius:8px;padding:10px 12px;white-space:pre-wrap">'+esc(c.desc)+'</div></div>'+
+    '<div class="dsec"><h3>Interações</h3><div style="display:flex;flex-direction:column;gap:6px">'+((c.msgs||[]).length?(c.msgs||[]).map(function(x){var col=x.perfil==='colaborador';return '<div style="background:'+(col?'var(--surface-2)':'rgba(226,13,31,.10)')+';border-radius:8px;padding:8px 10px;font-size:12.5px"><b>'+esc(x.por)+'</b> · '+esc(col?'Colaborador':(PERFIS[x.perfil]||x.perfil||''))+' · '+new Date(x.t).toLocaleString('pt-BR')+(x.st?' · '+esc((SAC_ST[x.st]||[x.st])[0]):'')+'<div style="margin-top:4px;white-space:pre-wrap">'+esc(x.txt)+'</div></div>'}).join(''):'<p class="note" style="margin:0">Nenhuma resposta ainda.</p>')+'</div></div>';
+  var resp='<div class="dsec"><h3>Responder</h3><div class="form"><label class="full">Resposta ao colaborador<textarea id="saR" rows="3" style="width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:8px;font:inherit" placeholder="A resposta aparece para o colaborador no portal"></textarea></label><label>Status<select id="saS">'+Object.keys(SAC_ST).map(function(k){return '<option value="'+k+'"'+((c.st==='ABERTO'?'ATENDIMENTO':c.st)===k?' selected':'')+'>'+SAC_ST[k][0]+'</option>'}).join('')+'</select></label>'+
+    (isM?'<label>SLA deste chamado (dias)<input type="number" id="saSla" min="1" max="90" value="'+sacDias(c)+'"></label>':'')+'</div><div class="mfoot" style="margin-top:8px"><button type="button" class="btn red" data-sac="responder" data-id="'+esc(id)+'">Salvar</button></div></div>';
+  $('#layer').innerHTML='<div class="ovl" id="sov"><div class="modal" role="dialog" aria-modal="true" style="max-width:820px"><div class="mh"><div><div class="eyebrow">SAC · '+esc(c.num)+'</div><h2>'+esc(sacAss(c.assunto))+' · '+esc(SAC_SETOR[c.setor]||c.setor)+'</h2></div><div style="display:flex;gap:8px;align-items:flex-start">'+(isM?'<button type="button" class="btn ghost sm" data-sac="excluir" data-id="'+esc(id)+'">Excluir</button>':'')+'<button type="button" class="x" data-sac="fechar" aria-label="Fechar">✕</button></div></div><div class="mb">'+info+thr+resp+'<div id="sErr"></div></div></div></div>';
+  $('#sov').addEventListener('click',function(e){if(e.target.id==='sov')closeLayer()})}
+async function sacResp(id,btn){var c=S.sac[id];if(!c)return;c=JSON.parse(JSON.stringify(c));c.id=id;var r=$('#saR').value.trim(),st=$('#saS').value,sl=$('#saSla')?parseInt($('#saSla').value,10):null,now=new Date().toISOString(),ch=false;
+  var err=function(t){$('#sErr').innerHTML='<div class="err">'+esc(t)+'</div>'};
+  if(sl!=null&&!(sl>0&&sl<=90)){err('Informe um SLA entre 1 e 90 dias.');return}
+  if(sl!=null&&sl!==sacDias(c)){c.sla=sl;ch=true}
+  if(st!==c.st){c.st=st;ch=true;if(st==='RESOLVIDO')c.encEm=now;else delete c.encEm}
+  if(r){(c.msgs=c.msgs||[]).push({t:now,por:myName(),perfil:S.role.perfil,txt:r,st:c.st});ch=true}
+  if(!ch){err('Escreva uma resposta ou altere o status.');return}
+  btn.disabled=true;try{await sacSave(c);audLog({acao:'SAC · chamado atualizado',base:sacBase(c),det:c.num+' · '+SAC_ST[c.st][0]+(r?' · resposta registrada':'')+(c.sla?' · SLA '+c.sla+' dias':'')});toast('Chamado '+c.num+' atualizado','ok');sacAbrir(id);render()}catch(x){btn.disabled=false;err(x&&x.uMsg||'Não foi possível salvar.')}}
+document.addEventListener('click',function(e){var b=e.target.closest('[data-sac]');if(b){var k=b.dataset.sac,id=b.dataset.id;
+    if(k==='novo')sacNovo();else if(k==='abrir')sacAbrir(id);else if(k==='fechar')closeLayer();else if(k==='responder')sacResp(id,b);
+    else if(k==='copiar'){var l=location.origin+'/sac';try{navigator.clipboard.writeText(l).then(function(){toast('Link copiado','ok')},function(){toast(l)})}catch(x){toast(l)}}
+    else if(k==='sla'){var n=parseInt($('#sacSla').value,10);if(!(n>0&&n<=90)){toast('Informe um SLA entre 1 e 90 dias.');return}var c={slaDias:n,u:myId(),por:myName(),em:new Date().toISOString()};S.db.doc('sac/config').set(c).then(function(){S.sacCfg=c;audLog({acao:'SAC · SLA padrão',det:n+' dias'});toast('SLA de '+n+' dias salvo','ok');render()},function(){toast('Somente o Master pode alterar o SLA.')})}
+    else if(k==='excluir'){var cx=S.sac[id];if(!cx||S.role.perfil!=='master')return;modal('Excluir chamado','SAC '+(cx.num||''),'<p style="margin:0">O chamado <b>'+esc(cx.num)+'</b> de '+esc(title(cx.n))+' e todas as interações serão apagados. Essa ação não pode ser desfeita.</p>','Excluir chamado',
+      async function(){try{await S.db.doc('sac/'+id).delete()}catch(x){var y=new Error('x');y.uMsg='Somente o Master pode excluir chamados.';throw y}delete S.sac[id];audLog({acao:'SAC · chamado excluído',base:sacBase(cx),det:cx.num+' · '+cx.n});toast('Chamado '+cx.num+' excluído','ok');render()})}
+    return}
+  var f=e.target.closest('[data-sacst]');if(f){S.ui.sacSt=f.dataset.sacst;render()}});
+document.addEventListener('change',function(e){if(e.target.id==='sacSe'){S.ui.sacSe=e.target.value;render()}});
+document.addEventListener('input',function(e){if(e.target.id==='sacQ'){S.ui.sacQ=e.target.value;clearTimeout(S._sacT);S._sacT=setTimeout(function(){var p=e.target.selectionStart;render();var i=$('#sacQ');if(i){i.focus();try{i.setSelectionRange(p,p)}catch(x){}}},300)}});
 function vVagas(){
   var all=vList(),L=vFilt(),sla=vSla(),isM=S.role.perfil==='master',canSt=isM||S.role.perfil==='editor';
   var ag=all.filter(function(v){return v.status==='aguardando'}),ab=all.filter(function(v){return v.aprov&&v.aprov.st==='aprovada'&&!vEnc(v)}),
@@ -2047,6 +2119,7 @@ function expData(id){
   if(id==='ferias')return {t:'Férias · período aquisitivo próximo ao vencimento',f:'ferias',land:true,head:['Matrícula','Nome','Base','Admissão','Anos','Início período','Fim período','Limite concessão','Dias','Férias lançadas'],body:(E.ferias||[]).map(function(r){var f=r.f;return [r.o.m,r.o.n,r.o.base,dbr(r.o.cad.adm),f.anos,dbr(f.ini),dbr(f.fim),f.anos>=1?dbr(f.lim):'',f.dias,f.fer]})};
   if(id==='ferprog')return {t:'Programação de férias',f:'programacao_ferias',land:true,head:['Nº','Colaborador','Matrícula','Base','Início','Último dia','Dias','Abono','Adiant. 13º','Limite de concessão','Status','Solicitante','Aprovação'],body:(E.ferprog||[]).map(function(f){return [f.num,title(f.n),f.m,f.base,dbr(f.ini),dbr(f.fim),f.dias,f.abono?'Sim':'Não',f.adiant13?'Sim':'Não',f.aquis?dbr(f.aquis.lim):'',FST[fSt(f)][1],f.solic&&f.solic.nome||'',f.aprov&&f.aprov.por?f.aprov.por+' em '+dbr((f.aprov.em||'').slice(0,10)):'']})};
   if(id==='fersaidas')return {t:'Colaboradores que já saíram de férias',f:'ferias_realizadas',head:['Colaborador','Matrícula','Base','Início','Último dia','Dias','Situação','Origem'],body:(E.fersaidas||[]).map(function(r){return [title(r.o.n),r.o.m,r.o.base,dbr(r.ini),dbr(r.fimProg||r.fim),r.fimProg?fDias(r.ini,r.fimProg):r.dias,r.st,r.orig+(r.prog?' · '+r.prog:'')]})};
+  if(id==='sac')return {t:'SAC · chamados dos colaboradores · SLA '+sacSla()+' dias',f:'sac',land:true,head:['Nº','Aberto em','Matrícula','Colaborador','Base','Telefone','Setor','Assunto','Descrição','Origem','Status','Prazo (SLA)','Situação do SLA','Resolvido em','Última resposta'],body:(E.sac||[]).map(function(c){var p=sacPrazo(c),ss=sacSlaSt(c),lr=(c.msgs||[]).slice(-1)[0];return [c.num,dbr((c.criadoEm||'').slice(0,10)),c.m||'',c.n||'',sacBase(c)||'',c.tel?sacTel(c.tel):'',SAC_SETOR[c.setor]||c.setor,sacAss(c.assunto||''),c.desc||'',c.origem==='portal'?'Portal do colaborador':'ERP',(SAC_ST[c.st]||[0,c.st])[1],dbr(p),ss[0],c.encEm?dbr(c.encEm.slice(0,10)):'',lr?lr.por+': '+lr.txt:'']})};
   if(id==='vagas')return {t:'Solicitações de vagas · SLA '+vSla()+' dias',f:'vagas',land:true,head:['Nº','Solicitada em','Base','Região','Cargo','Qtd','Motivo','Substitui','Solicitante','Status','Aprovada em','Dias em aberto','SLA','Uniforme','Calçado','Previsão ETN','Colaborador contratado','Telefone do contratado','Última observação'],body:(E.vagas||[]).map(function(v){var d=vDias(v);return [v.num,dbr((v.criadoEm||'').slice(0,10)),v.base,v.regiao||'',title(v.cargo),v.qtd||1,v.motivo,v.subst||'',v.solic&&v.solic.nome||'',(VSTL[v.status]||[0,v.status])[1],v.aprov&&v.aprov.st==='aprovada'?dbr(v.aprov.em.slice(0,10)):'',d==null?'':d,vSlaSt(v)[0],v.comp&&v.comp.uni||'',v.comp&&v.comp.calc||'',v.comp&&v.comp.etn?dbr(v.comp.etn):'',vContrTxt(v,'n'),vContrTxt(v,'tel'),vLastObs(v)]})};
   return null}
 function filtDesc(){var f=S.f,a=[];if(S.role.bases!=='*')a.push('Bases do perfil: '+S.role.bases.join(', '));if(f.bases.size)a.push('Base: '+Array.from(f.bases).join(', '));if(f.sit)a.push('Situação: '+f.sit);if(f.deps.size)a.push('Departamento: '+Array.from(f.deps).join(', '));if(f.meses.size)a.push('Meses: '+Array.from(f.meses).map(mabr).join(', '));if(f.colab||f.q)a.push('Colaborador: '+(f.colab&&S.D.C[f.colab]?S.D.C[f.colab].n:f.q));return a.join(' · ')}
@@ -2096,6 +2169,7 @@ async function init(){
   if(window.__SB){S.db.doc('acessos/modulos').onSnapshot(function(d){S.mods=d.exists?d.data():{};modRefresh();if(S.view==='usuarios'&&S.D&&S.role)render()},function(){})}
   if(ferOn())S.db.collection('ferias').onSnapshot(function(snap){var r={};snap.docs.forEach(function(d){if(d.exists)r[d.id]=d.data()});S.fer=r;if(S.D&&S.role&&S.view==='ferias')render()},function(){});
   if(vagasOn())S.db.collection('vagas').onSnapshot(function(snap){var r={};snap.docs.forEach(function(d){if(d.exists)r[d.id]=d.data()});S.vcfg=r.config||null;S.vagas=r;if(S.D&&S.role&&S.view==='vagas')render()},function(){});
+  if(vagasOn())S.db.collection('sac').onSnapshot(function(snap){var r={};snap.docs.forEach(function(d){if(d.exists)r[d.id]=d.data()});S.sacCfg=r.config||null;delete r.config;S.sac=r;drawSacBadge();if(S.D&&S.role&&S.view==='sac')render()},function(){});
   S.db.doc('info/importacao').onSnapshot(function(d){S.info=d.exists?d.data():null;drawHero()},function(){});
 }
 var v0=location.hash.slice(1);if(v0)S.view=v0;

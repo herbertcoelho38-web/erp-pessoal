@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>SAC do Colaborador · Danlex Serviços</title>
+<style>
+:root{--bg:#121212;--surface:#1b1b1a;--surface-2:#242423;--line:#333331;--ink:#f3f2ef;--mute:#a3a19c;--red:#e20d1f;--red-d:#7a1b24;--ok:#2e9e5b;--wa:#d9a21b}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:16px}
+.hero{background:linear-gradient(120deg,var(--red),var(--red-d));border-radius:16px;padding:20px 22px;display:flex;gap:18px;align-items:center}
+.logo{font:700 26px/1 Georgia,"Times New Roman",serif;letter-spacing:.06em}
+.logo small{display:block;font:700 9px/1 system-ui;letter-spacing:.5em;margin-top:6px}
+.hero .sep{width:1px;align-self:stretch;background:rgba(255,255,255,.5)}
+.hero h1{margin:0;font:700 22px/1.2 Georgia,serif}
+.hero p{margin:4px 0 0;font-size:13px;opacity:.9}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;margin-top:14px}
+.card h2{margin:0 0 4px;font-size:17px;display:flex;align-items:center;gap:8px}
+.card h2:before{content:"";width:9px;height:9px;background:var(--red);transform:skew(-14deg)}
+.note{color:var(--mute);font-size:13px;margin:0 0 12px}
+label{display:block;font-size:13px;font-weight:600;margin-bottom:12px}
+input,select,textarea{display:block;width:100%;margin-top:6px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:11px 12px;font:inherit}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--red);outline-offset:1px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:560px){.row{grid-template-columns:1fr}.hero{flex-direction:column;align-items:flex-start}.hero .sep{display:none}}
+.btn{display:inline-block;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);border-radius:9px;padding:11px 16px;font:600 14px system-ui;cursor:pointer}
+.btn.red{background:var(--red);border-color:var(--red);color:#fff}
+.btn:disabled{opacity:.6;cursor:wait}
+.bar{display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.err{background:rgba(226,13,31,.15);border:1px solid var(--red);border-radius:9px;padding:10px 12px;margin-top:10px;font-size:14px}
+.okm{background:rgba(46,158,91,.15);border:1px solid var(--ok);border-radius:9px;padding:10px 12px;margin-top:10px;font-size:14px}
+.item{border:1px solid var(--line);border-radius:11px;padding:12px 14px;margin-top:10px;cursor:pointer;background:var(--surface-2)}
+.item:hover{border-color:var(--red)}
+.item b{font-size:14px}
+.st{display:inline-block;font:700 11px system-ui;letter-spacing:.04em;text-transform:uppercase;padding:3px 8px;border-radius:99px;background:rgba(217,162,27,.18);color:var(--wa)}
+.st.ok{background:rgba(46,158,91,.18);color:#5fd08f}
+.msg{border-radius:10px;padding:10px 12px;margin-top:8px;font-size:14px;background:rgba(226,13,31,.12)}
+.msg.eu{background:var(--surface-2)}
+.msg small{display:block;color:var(--mute);margin-bottom:3px}
+.pre{white-space:pre-wrap}
+.foot{color:var(--mute);font-size:12px;text-align:center;margin:18px 0 6px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div class="logo">DANLEX<small>SERVIÇOS</small></div><div class="sep"></div>
+    <div><h1>SAC do Colaborador</h1><p>Solicitações para Administrativo, RH, DP e Operacional</p></div>
+  </header>
+
+  <section class="card" id="vLogin">
+    <h2>Identifique-se</h2>
+    <p class="note">Use a sua matrícula e a sua data de nascimento, como estão no cadastro da empresa.</p>
+    <form id="fLogin" autocomplete="off">
+      <div class="row">
+        <label>Matrícula<input id="lm" inputmode="numeric" required placeholder="Ex.: 12345"></label>
+        <label>Data de nascimento<input id="ln" type="date" required></label>
+      </div>
+      <button class="btn red" type="submit">Entrar</button>
+      <div id="lErr"></div>
+    </form>
+  </section>
+
+  <div id="vApp" hidden>
+    <section class="card">
+      <div class="bar"><div><h2 id="uNome">Olá</h2><p class="note" style="margin:0">Matrícula <span id="uMat"></span></p></div>
+        <div><button class="btn red" id="bNovo" type="button">+ Novo chamado</button> <button class="btn" id="bSair" type="button">Sair</button></div></div>
+    </section>
+
+    <section class="card" id="vNovo" hidden>
+      <h2>Novo chamado</h2>
+      <p class="note">Escolha o setor e o assunto e descreva o que precisa. Você recebe um número de protocolo para acompanhar.</p>
+      <form id="fNovo" autocomplete="off">
+        <div class="row">
+          <label>Setor<select id="ns"><option value="ADMINISTRATIVO">Administrativo</option><option value="RH">RH</option><option value="DP">DP</option><option value="OPERACIONAL">Operacional</option></select></label>
+          <label>Assunto<select id="na"></select></label>
+        </div>
+        <label>Telefone para contato<input id="nt" inputmode="tel" placeholder="(11) 99999-9999"></label>
+        <label>Descreva a sua solicitação<textarea id="nd" rows="5" maxlength="3000" required placeholder="Conte com detalhes o que aconteceu e o que você precisa."></textarea></label>
+        <div class="bar"><button class="btn" type="button" id="bCanc">Cancelar</button><button class="btn red" type="submit">Enviar chamado</button></div>
+        <div id="nErr"></div>
+      </form>
+    </section>
+
+    <section class="card" id="vDet" hidden></section>
+
+    <section class="card" id="vLista">
+      <h2>Meus chamados</h2>
+      <div id="lista"></div>
+    </section>
+  </div>
+  <p class="foot">Danlex Serviços · As informações são usadas somente para atender a sua solicitação.</p>
+</div>
+<script>
+(function(){
+var URL_FN='https://nkqgbmsrtelittgkijib.supabase.co/functions/v1/erp-sac',KEY='sb_publishable_7a1o4_T3E1F04f5eKPHMCA_4hlyvjP4';
+var ASS={ADMINISTRATIVO:['BENEFÍCIOS','PREMIAÇÕES','FOLHA DE PAGAMENTO','PERICULOSIDADE','OUTROS'],RH:['BENEFÍCIOS','PREMIAÇÕES','FOLHA DE PAGAMENTO','PERICULOSIDADE','OUTROS'],DP:['BENEFÍCIOS','PREMIAÇÕES','FOLHA DE PAGAMENTO','PERICULOSIDADE','OUTROS'],OPERACIONAL:['UNIFORMES','EPIS','OUTROS']};
+var SET={ADMINISTRATIVO:'Administrativo',RH:'RH',DP:'DP',OPERACIONAL:'Operacional'};
+var cred=null,lista=[],aberto=null;
+function $(s){return document.querySelector(s)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function tt(s){s=String(s||'');if(s==='EPIS')return 'EPIs';return s.toLowerCase().replace(/(^|\s)(\S)/g,function(m,a,b){return a+b.toUpperCase()}).replace(/\b(De|Da|Do)\b/g,function(x){return x.toLowerCase()})}
+function dt(iso){return iso?new Date(iso).toLocaleString('pt-BR'):''}
+function msg(el,t,ok){el.innerHTML=t?'<div class="'+(ok?'okm':'err')+'" role="'+(ok?'status':'alert')+'">'+esc(t)+'</div>':''}
+async function api(b){var r=await fetch(URL_FN,{method:'POST',headers:{'content-type':'application/json','apikey':KEY},body:JSON.stringify(Object.assign({},cred,b))});var j={};try{j=await r.json()}catch(e){}if(!r.ok||j.erro)throw new Error(j.erro||'Não foi possível conectar. Tente de novo.');return j}
+function assOpts(){var s=$('#ns').value;$('#na').innerHTML=ASS[s].map(function(a){return '<option value="'+a+'">'+tt(a)+'</option>'}).join('')}
+$('#ns').addEventListener('change',assOpts);assOpts();
+function drawLista(){$('#lista').innerHTML=lista.length?lista.map(function(c,i){return '<div class="item" tabindex="0" role="button" data-i="'+i+'"><div class="bar"><b>'+esc(c.protocolo)+' · '+esc(SET[c.setor]||c.setor)+' / '+esc(tt(c.assunto))+'</b><span class="st'+(c.st==='RESOLVIDO'?' ok':'')+'">'+esc(c.status)+'</span></div><small class="note" style="display:block;margin:4px 0 0">Aberto em '+dt(c.aberto)+' · '+c.msgs.length+' mensagem(ns)</small></div>'}).join(''):'<p class="note">Você ainda não abriu chamados.</p>'}
+function drawDet(c){aberto=c;var d=$('#vDet');d.hidden=false;
+  d.innerHTML='<div class="bar"><h2>Chamado '+esc(c.protocolo)+'</h2><span class="st'+(c.st==='RESOLVIDO'?' ok':'')+'">'+esc(c.status)+'</span></div><p class="note">'+esc(SET[c.setor]||c.setor)+' / '+esc(tt(c.assunto))+' · aberto em '+dt(c.aberto)+(c.resolvido?' · resolvido em '+dt(c.resolvido):'')+'</p>'+
+    '<div class="msg eu"><small>Sua solicitação</small><div class="pre">'+esc(c.desc)+'</div></div>'+
+    c.msgs.map(function(m){return '<div class="msg'+(m.eu?' eu':'')+'"><small>'+esc(m.de)+' · '+dt(m.t)+'</small><div class="pre">'+esc(m.txt)+'</div></div>'}).join('')+
+    '<form id="fResp" style="margin-top:12px"><label>'+(c.st==='RESOLVIDO'?'Ainda precisa de ajuda? Escreva para reabrir':'Enviar mensagem')+'<textarea id="rt" rows="3" maxlength="3000"></textarea></label><div class="bar"><button class="btn" type="button" id="bFech">Voltar</button><button class="btn red" type="submit">Enviar</button></div><div id="rErr"></div></form>';
+  $('#bFech').onclick=function(){d.hidden=true;aberto=null};
+  $('#fResp').onsubmit=async function(e){e.preventDefault();var t=$('#rt').value.trim(),b=this.querySelector('[type=submit]');if(t.length<2){msg($('#rErr'),'Escreva a sua mensagem.');return}b.disabled=true;
+    try{var j=await api({acao:'responder',id:c.id,txt:t});upd(j.chamado);drawDet(j.chamado);msg($('#rErr'),'Mensagem enviada.',true)}catch(x){b.disabled=false;msg($('#rErr'),x.message)}};
+  d.scrollIntoView({behavior:'smooth',block:'start'})}
+function upd(c){var i=lista.findIndex(function(x){return x.id===c.id});if(i>=0)lista[i]=c;else lista.unshift(c);drawLista()}
+$('#lista').addEventListener('click',function(e){var it=e.target.closest('.item');if(it)drawDet(lista[+it.dataset.i])});
+$('#lista').addEventListener('keydown',function(e){if(e.key==='Enter'){var it=e.target.closest('.item');if(it)drawDet(lista[+it.dataset.i])}});
+$('#fLogin').onsubmit=async function(e){e.preventDefault();var b=this.querySelector('[type=submit]');b.disabled=true;msg($('#lErr'),'');
+  cred={m:$('#lm').value.replace(/\D/g,''),nasc:$('#ln').value};
+  try{var j=await api({acao:'entrar'});lista=j.chamados||[];$('#uNome').textContent='Olá, '+tt(j.nome).split(' ')[0];$('#uMat').textContent=cred.m;$('#vLogin').hidden=true;$('#vApp').hidden=false;drawLista()}catch(x){cred=null;msg($('#lErr'),x.message)}b.disabled=false};
+$('#bNovo').onclick=function(){$('#vNovo').hidden=false;$('#vDet').hidden=true;$('#nd').focus()};
+$('#bCanc').onclick=function(){$('#vNovo').hidden=true;msg($('#nErr'),'')};
+$('#bSair').onclick=function(){cred=null;lista=[];$('#vApp').hidden=true;$('#vNovo').hidden=true;$('#vDet').hidden=true;$('#vLogin').hidden=false;$('#fLogin').reset()};
+$('#fNovo').onsubmit=async function(e){e.preventDefault();var b=this.querySelector('[type=submit]'),d=$('#nd').value.trim(),t=$('#nt').value.replace(/\D/g,'');
+  if(d.length<10){msg($('#nErr'),'Descreva a sua solicitação (mínimo de 10 caracteres).');return}if(t&&t.length<10){msg($('#nErr'),'Informe o telefone com DDD.');return}
+  b.disabled=true;try{var j=await api({acao:'abrir',setor:$('#ns').value,assunto:$('#na').value,desc:d,tel:t});upd(j.chamado);this.reset();assOpts();$('#vNovo').hidden=true;drawDet(j.chamado);msg($('#rErr'),'Chamado aberto. Guarde o protocolo '+j.chamado.protocolo+'.',true)}catch(x){msg($('#nErr'),x.message)}b.disabled=false};
+})();
+</script>
+</body>
+</html>
