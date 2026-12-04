@@ -325,8 +325,9 @@ function loginUI(mode,msg,err){
 var FN_SAC=SB_URL+'/functions/v1/erp-sac';
 window.__sacFn=async function(b){var s=(await sb.auth.getSession()).data.session;var r=await fetch(FN_SAC,{method:'POST',headers:{'content-type':'application/json',apikey:SB_KEY,authorization:s?'Bearer '+s.access_token:''},body:JSON.stringify(b)});var j={};try{j=await r.json()}catch(e){}if(!r.ok||j.erro){var e=new Error(j.erro||'Não foi possível conectar. Tente de novo.');e.status=r.status;throw e}return j};
 function ce(t){var e=new Error(t);e.colab=1;return e}
-async function colabLogin(mm,P){var m=String(parseInt(mm,10)),E='colab'+m+'@danlexservicos.com.br',r=await sb.auth.signInWithPassword({email:E,password:P});
-  if(r.error&&/Invalid login/i.test(r.error.message)&&/^d\d+$/i.test(P)&&P.slice(1)===m){var a=await fetch(FN_SAC,{method:'POST',headers:{'content-type':'application/json',apikey:SB_KEY},body:JSON.stringify({acao:'ativar',m:m,senha:'D'+m})});var j={};try{j=await a.json()}catch(e){}if(!a.ok){throw ce(j.erro||'Matrícula ou senha incorretas.')}r=await sb.auth.signInWithPassword({email:E,password:'D'+m})}
+async function colabLogin(mm,P){var m=String(parseInt(mm,10)),E='colab'+m+'@danlexservicos.com.br',ini=/^d\d+$/i.test(P)&&P.slice(1)===m,INI='D'+m+'-SAC',r=await sb.auth.signInWithPassword({email:E,password:ini?INI:P});
+  if(r.error&&ini&&/Invalid login/i.test(r.error.message)&&P.length>=6)r=await sb.auth.signInWithPassword({email:E,password:'D'+m});
+  if(r.error&&ini&&/Invalid login/i.test(r.error.message)){var a=await fetch(FN_SAC,{method:'POST',headers:{'content-type':'application/json',apikey:SB_KEY},body:JSON.stringify({acao:'ativar',m:m,senha:'D'+m})});var j={};try{j=await a.json()}catch(e){}if(!a.ok){throw ce(j.erro||'Matrícula ou senha incorretas.')}r=await sb.auth.signInWithPassword({email:E,password:INI})}
   if(r.error)throw ce(/Invalid login/i.test(r.error.message)?'Matrícula ou senha incorretas. Esqueceu a senha? Peça ao RH para redefinir.':r.error.message);location.replace('/sac')}
 window.__colabLogin=colabLogin;
 /* banco: coleções e documentos com atualização em tempo real */
