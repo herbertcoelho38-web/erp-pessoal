@@ -167,8 +167,7 @@ async function boot(){var s=(await sb.auth.getSession()).data.session;if(!s){sho
   var am=s.user.app_metadata||{};if(!am.colab){show('#vStaff');return}entrar()}
 $('#fLogin').onsubmit=async function(e){e.preventDefault();var b=this.querySelector('[type=submit]');b.disabled=true;msg($('#lErr'),'');
   var m=$('#lm').value.replace(/\D/g,''),P=$('#lp').value;if(!m){msg($('#lErr'),'Informe a matrícula.');b.disabled=false;return}m=String(parseInt(m,10));
-  var E='colab'+m+DOM,ini=/^d\d+$/i.test(P)&&P.slice(1)===m,INI='D'+m+'-SAC';try{var r=await sb.auth.signInWithPassword({email:E,password:ini?INI:P});
-    if(r.error&&ini&&/Invalid login/i.test(r.error.message)&&P.length>=6)r=await sb.auth.signInWithPassword({email:E,password:'D'+m});
+  var E='colab'+m+DOM,P2=P.replace(/[\s.\-_]/g,'').toUpperCase(),ini=/^D\d+$/.test(P2)&&String(parseInt(P2.slice(1),10))===m,INI='D'+m+'-SAC';try{var r=await sb.auth.signInWithPassword({email:E,password:ini?INI:P});
     if(r.error&&ini&&/Invalid login/i.test(r.error.message)){var a=await fetch(FN,{method:'POST',headers:{'content-type':'application/json',apikey:KEY},body:JSON.stringify({acao:'ativar',m:m,senha:'D'+m})});var j={};try{j=await a.json()}catch(x){}if(!a.ok)throw new Error(j.erro||'Matrícula ou senha incorretas.');r=await sb.auth.signInWithPassword({email:E,password:INI})}
     if(r.error)throw new Error(/Invalid login/i.test(r.error.message)?'Matrícula ou senha incorretas. Esqueceu a senha? Peça ao RH para redefinir.':/rate|security/i.test(r.error.message)?'Muitas tentativas. Aguarde alguns minutos.':'Não foi possível entrar. Tente de novo.');
     $('#fLogin').reset();await entrar()}catch(x){msg($('#lErr'),x.message)}b.disabled=false};

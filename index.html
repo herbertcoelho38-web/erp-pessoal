@@ -572,7 +572,7 @@ var ErpParser = (function () {
 #sbLogin input{padding:10px 12px;font-size:15px}
 #sbLogin .lk{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 </style>
-<script>window.__VER="20261204165448";</script>
+<script>window.__VER="20261207081357";</script>
 <script>
 /* ---- ERP de Pessoas · camada Supabase (login e banco) ---- */
 (function(){
@@ -601,7 +601,7 @@ function loginUI(mode,msg,err){
   document.getElementById('sbF').onsubmit=async function(e){e.preventDefault();var bt=document.getElementById('sbGo');bt.disabled=true;
     var E=em?em.value.trim().toLowerCase():'',pe=document.getElementById('sbP'),P=pe?pe.value:'',r;
     try{
-      if(mode==='entrar'&&/^\d+$/.test(E)){await colabLogin(E,P);return}
+      if(mode==='entrar'&&E.indexOf('@')<0&&/^[\d\s.\-]+$/.test(E)&&/\d/.test(E)){await colabLogin(E,P);return}
       if(mode==='entrar'){r=await sb.auth.signInWithPassword({email:E,password:P});if(r.error)throw r.error;location.reload()}
       else if(mode==='criar'){r=await sb.auth.signUp({email:E,password:P,options:{emailRedirectTo:location.origin+location.pathname}});if(r.error)throw r.error;
         if(r.data.session)location.reload();else loginUI('entrar','Enviamos um e-mail para '+E+'. Abra o link de confirmação e depois entre com sua senha.')}
@@ -613,8 +613,7 @@ function loginUI(mode,msg,err){
 var FN_SAC=SB_URL+'/functions/v1/erp-sac';
 window.__sacFn=async function(b){var s=(await sb.auth.getSession()).data.session;var r=await fetch(FN_SAC,{method:'POST',headers:{'content-type':'application/json',apikey:SB_KEY,authorization:s?'Bearer '+s.access_token:''},body:JSON.stringify(b)});var j={};try{j=await r.json()}catch(e){}if(!r.ok||j.erro){var e=new Error(j.erro||'Não foi possível conectar. Tente de novo.');e.status=r.status;throw e}return j};
 function ce(t){var e=new Error(t);e.colab=1;return e}
-async function colabLogin(mm,P){var m=String(parseInt(mm,10)),E='colab'+m+'@danlexservicos.com.br',ini=/^d\d+$/i.test(P)&&P.slice(1)===m,INI='D'+m+'-SAC',r=await sb.auth.signInWithPassword({email:E,password:ini?INI:P});
-  if(r.error&&ini&&/Invalid login/i.test(r.error.message)&&P.length>=6)r=await sb.auth.signInWithPassword({email:E,password:'D'+m});
+async function colabLogin(mm,P){var m=String(parseInt(String(mm).replace(/\D/g,''),10)),E='colab'+m+'@danlexservicos.com.br',P2=P.replace(/[\s.\-_]/g,'').toUpperCase(),ini=/^D\d+$/.test(P2)&&String(parseInt(P2.slice(1),10))===m,INI='D'+m+'-SAC',r=await sb.auth.signInWithPassword({email:E,password:ini?INI:P});
   if(r.error&&ini&&/Invalid login/i.test(r.error.message)){var a=await fetch(FN_SAC,{method:'POST',headers:{'content-type':'application/json',apikey:SB_KEY},body:JSON.stringify({acao:'ativar',m:m,senha:'D'+m})});var j={};try{j=await a.json()}catch(e){}if(!a.ok){throw ce(j.erro||'Matrícula ou senha incorretas.')}r=await sb.auth.signInWithPassword({email:E,password:INI})}
   if(r.error)throw ce(/Invalid login/i.test(r.error.message)?'Matrícula ou senha incorretas. Esqueceu a senha? Peça ao RH para redefinir.':r.error.message);location.replace('/sac')}
 window.__colabLogin=colabLogin;
