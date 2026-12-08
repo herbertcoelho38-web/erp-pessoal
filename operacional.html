@@ -313,7 +313,7 @@ function loginUI(mode,msg,err){
   document.getElementById('sbF').onsubmit=async function(e){e.preventDefault();var bt=document.getElementById('sbGo');bt.disabled=true;
     var E=em?em.value.trim().toLowerCase():'',pe=document.getElementById('sbP'),P=pe?pe.value:'',r;
     try{
-      if(mode==='entrar'&&/^\d+$/.test(E)){await colabLogin(E,P);return}
+      if(mode==='entrar'&&E.indexOf('@')<0&&/^[\d\s.\-]+$/.test(E)&&/\d/.test(E)){await colabLogin(E,P);return}
       if(mode==='entrar'){r=await sb.auth.signInWithPassword({email:E,password:P});if(r.error)throw r.error;location.reload()}
       else if(mode==='criar'){r=await sb.auth.signUp({email:E,password:P,options:{emailRedirectTo:location.origin+location.pathname}});if(r.error)throw r.error;
         if(r.data.session)location.reload();else loginUI('entrar','Enviamos um e-mail para '+E+'. Abra o link de confirmação e depois entre com sua senha.')}
@@ -325,8 +325,7 @@ function loginUI(mode,msg,err){
 var FN_SAC=SB_URL+'/functions/v1/erp-sac';
 window.__sacFn=async function(b){var s=(await sb.auth.getSession()).data.session;var r=await fetch(FN_SAC,{method:'POST',headers:{'content-type':'application/json',apikey:SB_KEY,authorization:s?'Bearer '+s.access_token:''},body:JSON.stringify(b)});var j={};try{j=await r.json()}catch(e){}if(!r.ok||j.erro){var e=new Error(j.erro||'Não foi possível conectar. Tente de novo.');e.status=r.status;throw e}return j};
 function ce(t){var e=new Error(t);e.colab=1;return e}
-async function colabLogin(mm,P){var m=String(parseInt(mm,10)),E='colab'+m+'@danlexservicos.com.br',ini=/^d\d+$/i.test(P)&&P.slice(1)===m,INI='D'+m+'-SAC',r=await sb.auth.signInWithPassword({email:E,password:ini?INI:P});
-  if(r.error&&ini&&/Invalid login/i.test(r.error.message)&&P.length>=6)r=await sb.auth.signInWithPassword({email:E,password:'D'+m});
+async function colabLogin(mm,P){var m=String(parseInt(String(mm).replace(/\D/g,''),10)),E='colab'+m+'@danlexservicos.com.br',P2=P.replace(/[\s.\-_]/g,'').toUpperCase(),ini=/^D\d+$/.test(P2)&&String(parseInt(P2.slice(1),10))===m,INI='D'+m+'-SAC',r=await sb.auth.signInWithPassword({email:E,password:ini?INI:P});
   if(r.error&&ini&&/Invalid login/i.test(r.error.message)){var a=await fetch(FN_SAC,{method:'POST',headers:{'content-type':'application/json',apikey:SB_KEY},body:JSON.stringify({acao:'ativar',m:m,senha:'D'+m})});var j={};try{j=await a.json()}catch(e){}if(!a.ok){throw ce(j.erro||'Matrícula ou senha incorretas.')}r=await sb.auth.signInWithPassword({email:E,password:INI})}
   if(r.error)throw ce(/Invalid login/i.test(r.error.message)?'Matrícula ou senha incorretas. Esqueceu a senha? Peça ao RH para redefinir.':r.error.message);location.replace('/sac')}
 window.__colabLogin=colabLogin;
@@ -1238,6 +1237,11 @@ function formItens(es){var e=S.ui.it||{};
 
 /* ================= FROTA E COMBUSTÍVEL ================= */
 var PROJETOS=['DESCONEXÃO','CLARO BOX','CONTRATOS COMERCIAIS','VARREDURA','OUTROS'];
+function EU_CK(){return 'EU_'+((S.me&&S.me.id)||'x')}
+function euNome(b){var me=myName(),co=String(cfgBase(b).co||(S.D&&S.D.coordBase&&S.D.coordBase[b])||'').replace(/\s+-\s+.*$/,''),f=nk(me).split(' ')[0];
+  if(co&&f&&nk(co).split(' ')[0]===f&&nk(co).length>=nk(me).length)return co;return me}
+function euColab(b){var ck=EU_CK(),last=null;Object.keys(S.comb||{}).forEach(function(id){var q=S.comb[id];if(q&&q.tc===ck&&(!last||(q.em||'')>(last.em||'')))last=q});
+  return {ck:ck,n:euNome(b).toUpperCase(),m:last?last.m||'':'',p:last?last.p||'':'',b:b,eu:1}}
 function cfgBase(b){return ((S.cfg.bases||{})[b])||{}}
 function vFrota(){
   var h=subtabs('frota',[['solicitar','Solicitações de combustível'],['historico','Análise e histórico'],['colab','Colaboradores da base']]),s=S.ui.sub.frota;
@@ -1247,12 +1251,12 @@ function vSolic(){
   var bs=S.D.bases.filter(inScope),v=S.ui.cf||(S.ui.cf={b:bs.length===1?bs[0]:'',d:todayISO(),pj:''});if(v.b&&!inScope(v.b))v.b='';
   var cg=cfgBase(v.b),colab=S.D.colab.filter(function(c){return !c.del&&c.b===v.b&&c.s!=='INATIVO'}).sort(function(a,b){return a.n<b.n?-1:1});
   if(v.b&&!v.co)v.co=cg.co||S.D.coordBase[v.b]||'';if(v.b&&!v.ger)v.ger=cg.ger||'';
-  var h='<form id="fComb" class="card hl" autocomplete="off"><header><div><h2>Nova solicitação de combustível</h2><p>Escolha a base e o técnico: matrícula e placa vêm da relação de placas da operação.</p></div></header><div class="form f4">'+
+  var h='<form id="fComb" class="card hl" autocomplete="off"><header><div><h2>Nova solicitação de combustível</h2><p>Escolha a base e o técnico: matrícula e placa vêm da relação de placas da operação. Para o seu próprio veículo, escolha <b>★ Para mim (coordenador)</b> e informe matrícula e placa.</p></div></header><div class="form f4">'+
     '<label>Base<select name="b" data-act="cfBase" required><option value="">Selecione</option>'+baseOpts(v.b)+'</select></label>'+
     '<label>Coordenador<input type="text" name="co" value="'+esc(v.co||'')+'" required></label>'+
     '<label>Gerente<input type="text" name="ger" value="'+esc(v.ger||'')+'" required></label>'+
     '<label>Projeto<select name="pj" required><option value="">Selecione</option>'+PROJETOS.map(function(p){return '<option'+(v.pj===p?' selected':'')+'>'+p+'</option>'}).join('')+'</select></label>'+
-    '<label style="grid-column:span 2">Técnico<select name="tc" data-act="cfTec" required><option value="">'+(v.b?(colab.length?'Selecione':'Nenhum colaborador nesta base'):'Escolha a base primeiro')+'</option>'+colab.map(function(c){return '<option value="'+esc(c.ck)+'"'+(v.tc===c.ck?' selected':'')+'>'+esc(title(c.n))+(c.m?' · '+c.m:'')+(c.p?' · '+c.p:'')+'</option>'}).join('')+'</select></label>'+
+    '<label style="grid-column:span 2">Técnico<select name="tc" data-act="cfTec" required><option value="">'+(v.b?'Selecione':'Escolha a base primeiro')+'</option>'+(v.b?'<option value="'+esc(EU_CK())+'"'+(v.tc===EU_CK()?' selected':'')+'>★ Para mim (coordenador) · '+esc(title(euNome(v.b)))+'</option>':'')+colab.map(function(c){return '<option value="'+esc(c.ck)+'"'+(v.tc===c.ck?' selected':'')+'>'+esc(title(c.n))+(c.m?' · '+c.m:'')+(c.p?' · '+c.p:'')+'</option>'}).join('')+'</select></label>'+
     '<label>Matrícula<input type="text" name="m" value="'+esc(v.m||'')+'"></label>'+
     '<label>Placa<input type="text" name="p" value="'+esc(v.p||'')+'" required></label>'+
     '<label>Valor (R$)<input type="number" name="v" min="1" step="0.01" value="'+esc(v.v||'')+'" required></label>'+
@@ -1382,7 +1386,8 @@ async function saveItem(f){if(!can('itens')){toast('Sem permissão para cadastra
   try{await put('estitens/'+id,doc);audLog(e.id?'Estoque · item alterado':'Estoque · item cadastrado',doc.cod+' · '+doc.desc);S.ui.it=null;toast('Item salvo','ok')}catch(x){toast(errMsg(x))}}
 async function saveComb(f){var v=formVals(f);if(!v.b||!inScope(v.b)){toast('Escolha uma base do seu perfil.');return}
   if(!S.ui.cfFoto){toast('Anexe a foto do odômetro.');return}
-  var c=S.D.colab.filter(function(x){return x.ck===v.tc})[0];if(!c){toast('Escolha o técnico.');return}
+  var c=v.tc===EU_CK()?euColab(v.b):S.D.colab.filter(function(x){return x.ck===v.tc})[0];if(!c){toast('Escolha o técnico.');return}
+  if(c.eu&&!plate(v.p)){toast('Informe a placa do seu veículo.');return}
   var val=+v.v;if(!(val>0)){toast('Informe o valor.');return}
   var doc={d:v.d,b:v.b,co:txt(v.co).toUpperCase(),ger:txt(v.ger).toUpperCase(),pj:v.pj,tc:c.ck,tec:c.n,m:mat(v.m)||c.m||'',p:plate(v.p)||c.p||'',v:Math.round(val*100)/100,mo:txt(v.mo).toUpperCase(),km:v.km?String(Math.round(+v.km)):'',foto:true,st:'SOLICITADO',por:(S.me&&S.me.id)||'',porNome:myName(),em:new Date().toISOString()};
   var cid=uid();try{await put('combfoto/'+cid,{f:S.ui.cfFoto,b:v.b,em:doc.em,por:doc.por});await put('comb/'+cid,doc);S.ui.cfFoto=null;audLog('Combustível · solicitação',doc.tec+' · '+doc.p+' · '+brl(doc.v)+' · '+doc.pj,doc.b);S.ui.cf={b:v.b,d:v.d,pj:v.pj,co:doc.co,ger:doc.ger};toast('Solicitação enviada','ok')}catch(e){toast(errMsg(e))}}
@@ -1770,7 +1775,7 @@ document.addEventListener('change',function(e){var t=e.target;
   var f=t.form;
   if(f&&f.id==='fMov'&&(t.name==='tipo'||t.name==='b')){S.ui.mv=formVals(f);render();return}
   if(f&&f.id==='fComb'){var v=formVals(f);if(t.name==='b'){S.ui.cf={b:v.b,d:v.d,pj:v.pj,v:v.v,mo:v.mo};render();return}
-    if(t.name==='tc'){var c=S.D.colab.filter(function(x){return x.ck===v.tc})[0];v.m=c?c.m:'';v.p=c?c.p:'';S.ui.cf=v;render();return}S.ui.cf=v;return}
+    if(t.name==='tc'){var c=v.tc===EU_CK()?euColab(v.b):S.D.colab.filter(function(x){return x.ck===v.tc})[0];v.m=c?c.m:'';v.p=c?c.p:'';S.ui.cf=v;render();return}S.ui.cf=v;return}
   if(t.dataset.fb!=null){if(t.checked)S.f.bases.add(t.dataset.fb);else S.f.bases.delete(t.dataset.fb);S.ui.pg={};render();return}
   if(t.id==='pde'||t.id==='pate'){S.f[t.id==='pde'?'de':'ate']=t.value;S.ui.pg={};render();return}});
 var serT;document.addEventListener('input',function(e){var t=e.target;if(t.id==='serq'){clearTimeout(serT);serT=setTimeout(function(){S.ui.q.ser=t.value;S.ui.pg.term=0;var p=t.selectionStart;render();var n=$('#serq');if(n){n.focus();try{n.setSelectionRange(p,p)}catch(x){}}},300)}});
