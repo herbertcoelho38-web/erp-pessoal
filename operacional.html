@@ -116,6 +116,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--red-line);outline:non
 
 .content{display:flex;flex-direction:column;gap:16px;min-width:0}
 #view{display:flex;flex-direction:column;gap:16px;min-width:0}
+.tabn{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;line-height:18px;text-align:center}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
 .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;min-width:0}
@@ -536,7 +537,7 @@ var S={db:null,user:null,dl:null,me:null,owner:false,canWrite:null,
   ui:{sub:{almox:'consolidado',cop:'parcial',frota:'solicitar',estoque:'saldo'},pg:{},sort:{},cat:{DESC:'TEC1',BOX:'TEC1',COM:'TEC1'},ts:{},den:'todos',dia:null,q:{},edit:null}};
 function newF(){var t=todayISO();return {de:t.slice(0,8)+'01',ate:t,bases:new Set(),tec:null,tq:''}}
 window.__opS=function(){return S};window.__opSeedRef=function(){return SEED};
-var VIEWS=[['painel','Painel'],['estoque','Estoque de materiais e uniformes'],['almox','Almoxarifado'],['cop','COP · Centro operacional'],['frota','Frota e combustível'],['telefonia','Telefonia'],['importacoes','Importações'],['auditoria','Auditoria'],['usuarios','Usuários']];
+var VIEWS=[['painel','Painel'],['estoque','Estoque de materiais e uniformes'],['almox','Almoxarifado'],['cop','COP · Centro operacional'],['frota','Frota e combustível'],['telefonia','Telefonia'],['importacoes','Importações'],['ocorrencias','Ocorrências'],['auditoria','Auditoria'],['usuarios','Usuários']];
 var PERFIS={master:'Master',editor:'Editor',almox:'Responsável almoxarifado',gestor:'Gestor de base'};
 
 /* ================= perfis e permissões ================= */
@@ -816,7 +817,7 @@ function drawRole(){
   $('#btnImport').hidden=!(can('import')||can('importAlmox'));$('#btnBkp').hidden=!(can('import')||can('importAlmox')||can('users'));
   var lo=$('#codeOut');if(r&&r.viaCode&&!lo){var a=document.createElement('button');a.type='button';a.className='linkb';a.id='codeOut';a.textContent='Sair (esquecer o código neste navegador)';a.onclick=function(){lsSet('erpop_codigo','');S._memCode='';S.role=resolveRole();drawRole();render()};el.appendChild(a)}else if((!r||!r.viaCode)&&lo)lo.remove()}
 function drawTabs(){var t=$('#tabs');if(!S.role){t.hidden=true;return}t.hidden=false;
-  t.innerHTML=VIEWS.filter(function(v){return (v[0]!=='usuarios'||can('users'))&&(v[0]!=='importacoes'||can('import')||can('importAlmox'))}).map(function(v){return '<button type="button" data-view="'+v[0]+'" class="'+(S.view===v[0]?'on':'')+'">'+v[1]+'</button>'}).join('')}
+  t.innerHTML=VIEWS.filter(function(v){return (v[0]!=='ocorrencias'||isMaster())&&(v[0]!=='usuarios'||can('users'))&&(v[0]!=='importacoes'||can('import')||can('importAlmox'))}).map(function(v){return '<button type="button" data-view="'+v[0]+'" class="'+(S.view===v[0]?'on':'')+'">'+v[1]+(v[0]==='ocorrencias'&&ocPend()?' <span class="tabn">'+ocPend()+'</span>':'')+'</button>'}).join('')}
 function drawSide(){
   if(!S.D||!S.role){$$('.sec.fx').forEach(function(s){s.hidden=true});return}
   $$('.sec.fx').forEach(function(s){s.hidden=false});
@@ -1354,14 +1355,94 @@ function noAccess(){
   return '<div class="empty" style="text-align:left;max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:14px"><div><h2>Acesso ainda não liberado</h2><p style="margin:0">O ERP Operacional não encontrou seu cadastro'+(em?' para o e-mail <b>'+esc(em)+'</b>':'')+'. Peça ao usuário Master para cadastrar você ou use um código de acesso.</p></div>'+
     '<form id="codeForm" class="card" style="display:flex;flex-direction:column;gap:8px"><b style="color:var(--ink)">Tenho um código de acesso</b><span class="note">O Master encontra seu código na tela Usuários.</span><div style="display:flex;gap:8px"><input type="text" id="codeIn" placeholder="XXXX-XXXX" autocomplete="off" style="max-width:200px"><button type="submit" class="btn red">Entrar</button></div><div id="codeErr"></div></form>'+
     (me.id?'<div class="card" style="display:flex;flex-direction:column;gap:8px"><b style="color:var(--ink)">Pedir acesso ao Master</b>'+(req?'<div class="okmsg">Pedido enviado em '+new Date(req.em).toLocaleString('pt-BR')+'.</div>':'<button type="button" class="btn" id="reqBtn">Enviar pedido de acesso</button>')+'</div>':'')+'</div>'}
-var VFN={painel:vPainel,estoque:vEstoque,almox:vAlmox,cop:vCop,comerciais:vComerciais,frota:vFrota,telefonia:vTelefonia,importacoes:vImportacoes,auditoria:vAuditoria,usuarios:vUsuarios};
+/* ================= ocorrências (somente Master) ================= */
+var OC_TIPO=['MANUTENÇÃO','COMPRA','VEÍCULO / FROTA','EQUIPAMENTO','INFRAESTRUTURA','TI / SISTEMAS','SEGURANÇA','OUTROS'];
+var OC_PRIO={BAIXA:['bl',1],'MÉDIA':['wa',2],ALTA:['no',3],URGENTE:['no',4]};
+function isMaster(){return !!(S.role&&S.role.perfil==='master')}
+function ocList(){var o=S.ocor||{};return Object.keys(o).map(function(id){return Object.assign({id:id},o[id])})}
+function ocPend(){return isMaster()?ocList().filter(function(r){return r.st!=='RESOLVIDO'}).length:0}
+function ocAtr(r){return r.st!=='RESOLVIDO'&&r.prazo&&r.prazo<todayISO()}
+var OC_TL={'MANUTENÇÃO':'Manutenção','COMPRA':'Compra','VEÍCULO / FROTA':'Veículo / Frota','EQUIPAMENTO':'Equipamento','INFRAESTRUTURA':'Infraestrutura','TI / SISTEMAS':'TI / Sistemas','SEGURANÇA':'Segurança','OUTROS':'Outros'};
+function ocTp(t){return OC_TL[t]||title(t||'Outros')}
+function ocBase(b){return b==='GERAL'?'Geral (todas as bases)':title(b)}
+function ocDias(a,b){if(!a)return null;var x=new Date(a),y=b?new Date(b):new Date();return Math.max(0,Math.round((y-x)/864e5))}
+function ocPill(r){if(r.st==='RESOLVIDO')return '<span class="st ok">Resolvido</span>';return ocAtr(r)?'<span class="st no">Pendente · atrasada</span>':'<span class="st wa">Pendente</span>'}
+function ocPrio(p){var x=OC_PRIO[p]||['bl',0];return '<span class="st '+x[0]+'">'+esc(title(p||'—'))+'</span>'}
+function vOcor(){if(!isMaster())return noAccess();
+  var Q=S.ui.oc||(S.ui.oc={st:'PENDENTE',b:'',tp:'',pr:'',s:''});
+  var all=ocList().filter(function(r){return r.b==='GERAL'||!S.f.bases.size||S.f.bases.has(r.b)});
+  var sq=nk(Q.s||''),rows=all.filter(function(r){return (!Q.st||(Q.st==='ATRASADA'?ocAtr(r):r.st===Q.st))&&(!Q.b||r.b===Q.b)&&(!Q.tp||r.tp===Q.tp)&&(!Q.pr||r.pr===Q.pr)&&(!sq||nk([r.num,r.tit,r.desc,r.resp,r.b].join(' ')).indexOf(sq)>=0)});
+  var pend=all.filter(function(r){return r.st!=='RESOLVIDO'}),res=all.filter(function(r){return r.st==='RESOLVIDO'}),atr=pend.filter(ocAtr),urg=pend.filter(function(r){return r.pr==='URGENTE'||r.pr==='ALTA'});
+  var tm=res.map(function(r){return ocDias(r.em,r.resEm)}).filter(function(x){return x!=null}),tmed=tm.length?tm.reduce(function(a,b){return a+b},0)/tm.length:null;
+  var vp=pend.reduce(function(a,r){return a+(+r.val||0)},0),ym=todayISO().slice(0,7),resMes=res.filter(function(r){return (r.resEm||'').slice(0,7)===ym}).length;
+  var h='<div class="card hl" style="display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between"><div><h2 style="margin:0">Ocorrências</h2><p class="note" style="margin:4px 0 0">Controle de necessidades de manutenção, compras e demais ocorrências das bases. Visível somente para usuários Master.</p></div><button type="button" class="btn red" data-act="ocNovo">+ Nova ocorrência</button></div>';
+  h+='<div class="kpis">'+kpi('Pendentes',int(pend.length),vp?'estimado '+brl(vp):'em aberto',{lead:true})+kpi('Atrasadas',int(atr.length),'prazo vencido')+kpi('Alta / urgente',int(urg.length),'pendentes com prioridade alta')+kpi('Resolvidas',int(res.length),int(resMes)+' neste mês')+kpi('Tempo médio',tmed==null?'—':tmed<1?'< 1 dia':String(Math.round(tmed*10)/10).replace('.',',')+' dias','da abertura à resolução')+kpi('Taxa de resolução',all.length?pct(res.length/all.length*100,0):'—',int(all.length)+' registradas',{m:all.length?res.length/all.length*100:0})+'</div>';
+  if(S.ui.ocf)h+=ocForm();
+  var cnt=function(list,kf){var m={};list.forEach(function(r){var k=kf(r);m[k]=(m[k]||0)+1});return Object.keys(m).map(function(k){return {l:k,v:m[k]}}).sort(function(a,b){return b.v-a.v})};
+  var meses=[];for(var i=5;i>=0;i--){var d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);meses.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))}
+  var abM=meses.map(function(m){return {l:mabr(m),v:all.filter(function(r){return (r.em||'').slice(0,7)===m}).length}}),reM=meses.map(function(m){return {l:mabr(m),v:res.filter(function(r){return (r.resEm||'').slice(0,7)===m}).length}});
+  h+='<div class="grid2">'+card('Pendentes por base','Clique em uma base para filtrar a lista.',pend.length?hbars(cnt(pend,function(r){return ocBase(r.b)}).map(function(x){var b=all.filter(function(r){return ocBase(r.b)===x.l})[0];return {l:x.l,v:x.v,key:b?b.b:'',on:Q.b&&b&&b.b===Q.b}}),{act:'ocbase'}):'<p class="note">Nenhuma ocorrência pendente.</p>')+
+    card('Pendentes por tipo','Distribuição das pendências por natureza.',pend.length?hbars(cnt(pend,function(r){return ocTp(r.tp)})):'<p class="note">Nenhuma ocorrência pendente.</p>')+'</div>';
+  h+='<div class="grid2">'+card('Abertas por mês','Ocorrências registradas nos últimos 6 meses.',colChart(abM,{max:Math.max(4,Math.max.apply(null,abM.map(function(x){return x.v})))}))+card('Resolvidas por mês','Ocorrências concluídas nos últimos 6 meses.',colChart(reM,{max:Math.max(4,Math.max.apply(null,reM.map(function(x){return x.v})))}))+'</div>';
+  var bsAll=[];all.forEach(function(r){if(bsAll.indexOf(r.b)<0)bsAll.push(r.b)});(S.D.bases||[]).forEach(function(b){if(bsAll.indexOf(b)<0)bsAll.push(b)});
+  var sel=function(k,lab,opts){return '<label class="note" style="display:flex;flex-direction:column;gap:4px">'+lab+'<select data-ocf="'+k+'"><option value="">Todos</option>'+opts.map(function(o){var v=o[0]!=null?o[0]:o,l=o[1]||title(o);return '<option value="'+esc(v)+'"'+(Q[k]===v?' selected':'')+'>'+esc(l)+'</option>'}).join('')+'</select></label>'};
+  var filt='<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:12px">'+sel('st','Status',[['PENDENTE','Pendentes'],['ATRASADA','Atrasadas'],['RESOLVIDO','Resolvidas']])+sel('b','Base',bsAll.map(function(b){return [b,ocBase(b)]}))+sel('tp','Tipo',OC_TIPO.map(function(t){return [t,ocTp(t)]}))+sel('pr','Prioridade',Object.keys(OC_PRIO))+
+    '<label class="note" style="display:flex;flex-direction:column;gap:4px;flex:1;min-width:180px">Buscar<input type="text" data-ocf="s" value="'+esc(Q.s||'')+'" placeholder="Nº, título, descrição, responsável"></label><button type="button" class="btn sm ghost" data-act="ocLimpa">Limpar filtros</button></div>';
+  var cols=[{k:'em',l:'Nº / abertura',f:function(r){return '<b>'+esc(r.num||'—')+'</b><br><span class="note">'+(r.em?dbr(r.em.slice(0,10)):'')+'</span>'},x:function(r){return (r.num||'')+(r.em?' · '+dbr(r.em.slice(0,10)):'')}},
+    {k:'b',l:'Base / tipo',f:function(r){return esc(ocBase(r.b))+'<br><span class="note">'+esc(ocTp(r.tp))+'</span>'},x:function(r){return ocBase(r.b)+' · '+ocTp(r.tp)}},
+    {k:'tit',l:'Ocorrência',w:true,f:function(r){return '<button type="button" class="linkb" style="font-weight:700;text-align:left" data-act="ocVer" data-id="'+esc(r.id)+'" title="Ver detalhes e histórico">'+esc(r.tit||'')+'</button>'+(r.desc?'<br><span class="note">'+esc(r.desc.length>140?r.desc.slice(0,140)+'…':r.desc)+'</span>':'')},x:function(r){return (r.tit||'')+(r.desc?' — '+r.desc:'')}},
+    {k:'pr',l:'Prioridade',s:function(r){return (OC_PRIO[r.pr]||[0,0])[1]},f:function(r){return ocPrio(r.pr)}},{k:'resp',l:'Responsável',f:function(r){return esc(r.resp||'—')}},
+    {k:'prazo',l:'Prazo',f:function(r){return r.prazo?(ocAtr(r)?'<b style="color:#ff6b74">'+dbr(r.prazo)+'</b>':dbr(r.prazo)):'—'},x:function(r){return r.prazo?dbr(r.prazo):''}},{k:'val',l:'Valor',r:true,f:function(r){return r.val?brl(+r.val):'—'},x:function(r){return r.val?+r.val:''}},
+    {k:'st',l:'Status',f:function(r){return ocPill(r)+(r.resEm?'<br><span class="note">'+dbr(r.resEm.slice(0,10))+'</span>':'')},x:function(r){return r.st==='RESOLVIDO'?'RESOLVIDO em '+(r.resEm?dbr(r.resEm.slice(0,10)):'')+' por '+(r.resN||'')+(r.resObs?' — '+r.resObs:''):ocAtr(r)?'PENDENTE (ATRASADA)':'PENDENTE'}},
+    {k:'ac',l:'Ações',f:function(r){return '<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;white-space:nowrap;min-width:124px">'+(r.st==='RESOLVIDO'?'<button type="button" class="btn xs" style="grid-column:span 2" data-act="ocReab" data-id="'+esc(r.id)+'">↺ Pendente</button>':'<button type="button" class="btn xs red" style="grid-column:span 2" data-act="ocRes" data-id="'+esc(r.id)+'">✓ Resolvido</button>')+'<button type="button" class="btn xs ghost" data-act="ocEd" data-id="'+esc(r.id)+'">Editar</button><button type="button" class="btn xs ghost" data-act="ocDel" data-id="'+esc(r.id)+'">Excluir</button></div>'},x:function(){return ''}}];
+  h+=card('Lista de ocorrências','Use <b>✓ Resolvido</b> para concluir e <b>↺ Pendente</b> para reabrir. Clique no título para ver detalhes e histórico. Exporte a lista filtrada em Excel ou PDF.',filt+table('ocor',cols,rows,{sort:{k:'em',d:-1},ps:25,title:'Ocorrências'}),{id:'ocor'});
+  return h}
+function ocForm(){var v=S.ui.ocf,ed=S.ui.ocEd;
+  var bo='<option value="GERAL"'+(v.b==='GERAL'?' selected':'')+'>Geral (todas as bases)</option>'+(S.D.bases||[]).map(function(b){return '<option value="'+esc(b)+'"'+(b===v.b?' selected':'')+'>'+esc(title(b))+'</option>'}).join('');
+  return '<form id="fOc" class="card hl" autocomplete="off"><header><div><h2>'+(ed?'Editar ocorrência '+esc(v.num||''):'Nova ocorrência')+'</h2><p>'+(ed?'As alterações ficam registradas no histórico da ocorrência.':'O número é gerado automaticamente. A ocorrência entra como <b>Pendente</b>.')+'</p></div></header><div class="form f4">'+
+    '<label>Base<select name="b" required><option value="">Selecione</option>'+bo+'</select></label>'+
+    '<label>Tipo<select name="tp">'+OC_TIPO.map(function(t){return '<option value="'+t+'"'+(t===v.tp?' selected':'')+'>'+ocTp(t)+'</option>'}).join('')+'</select></label>'+
+    '<label>Prioridade<select name="pr">'+Object.keys(OC_PRIO).map(function(t){return '<option'+(t===v.pr?' selected':'')+'>'+t+'</option>'}).join('')+'</select></label>'+
+    '<label>Prazo<input type="date" name="prazo" value="'+esc(v.prazo||'')+'"></label>'+
+    '<label style="grid-column:span 2">Título<input name="tit" required maxlength="120" value="'+esc(v.tit||'')+'" placeholder="Ex.: Troca do portão da base, compra de escadas"></label>'+
+    '<label>Responsável<input name="resp" maxlength="80" value="'+esc(v.resp||'')+'" placeholder="Quem vai tratar"></label>'+
+    '<label>Valor estimado (R$)<input type="number" name="val" min="0" step="0.01" value="'+esc(v.val||'')+'"></label>'+
+    '<label style="grid-column:1/-1">Descrição<textarea name="desc" rows="3" maxlength="2000" placeholder="Detalhe a necessidade, local, fornecedor, orçamento etc.">'+esc(v.desc||'')+'</textarea></label>'+
+    '</div><div class="mfoot" style="margin-top:12px"><button type="button" class="btn ghost" data-act="ocCancel">Cancelar</button><button type="submit" class="btn red">'+(ed?'Salvar alterações':'Registrar ocorrência')+'</button></div></form>'}
+async function saveOc(f){if(!isMaster())return;var v=formVals(f),ed=S.ui.ocEd,now=new Date().toISOString(),btn=f.querySelector('button[type=submit]');
+  if(!v.b||!txt(v.tit)){toast('Informe a base e o título da ocorrência.');return}
+  var d={b:v.b,tp:v.tp,pr:v.pr,prazo:v.prazo||'',tit:txt(v.tit),resp:txt(v.resp),val:v.val?Math.round(+v.val*100)/100:0,desc:String(v.desc||'').trim()};
+  if(btn)btn.disabled=true;
+  try{if(ed){var o=S.ocor[ed];if(!o)throw new Error('Ocorrência não encontrada');var mud=Object.keys(d).filter(function(k){return String(o[k]==null?'':o[k])!==String(d[k]==null?'':d[k])});
+      if(!mud.length){S.ui.ocf=null;S.ui.ocEd=null;render();toast('Nenhuma alteração.');return}
+      var n=Object.assign({},o,d,{hist:(o.hist||[]).concat([{t:now,quem:myName(),acao:'Editada',det:mud.join(', ')}])});delete n.id;
+      await S.db.doc('ocor/'+ed).set(n);audLog('Ocorrências · editada',(o.num||'')+' · '+d.tit+' · '+mud.join(', '),d.b==='GERAL'?'':d.b);toast('Ocorrência atualizada','ok')}
+    else{var num='';try{var x=await window.__erpNext('oc');num='OC-'+String(x).padStart(4,'0')}catch(e){num='OC-'+Date.now().toString(36).toUpperCase()}
+      var doc=Object.assign({num:num},d,{st:'PENDENTE',em:now,por:(S.me&&S.me.id)||'',porNome:myName(),hist:[{t:now,quem:myName(),acao:'Aberta',det:''}]});
+      await S.db.doc('ocor/'+uid()).set(doc);audLog('Ocorrências · registrada',num+' · '+d.tit,d.b==='GERAL'?'':d.b);toast('Ocorrência '+num+' registrada','ok')}
+    S.ui.ocf=null;S.ui.ocEd=null;render()}catch(e){toast(errMsg(e))}finally{if(btn)btn.disabled=false}}
+async function ocSet(id,ch,acao,det){var o=S.ocor&&S.ocor[id];if(!o)return;var now=new Date().toISOString();
+  var n=Object.assign({},o,ch,{hist:(o.hist||[]).concat([{t:now,quem:myName(),acao:acao,det:det||''}])});delete n.id;Object.keys(n).forEach(function(k){if(n[k]===null)delete n[k]});
+  try{await S.db.doc('ocor/'+id).set(n);audLog('Ocorrências · '+acao.toLowerCase(),(o.num||'')+' · '+(o.tit||''),o.b==='GERAL'?'':o.b);toast('Ocorrência '+(o.num||'')+': '+acao.toLowerCase(),'ok')}catch(e){toast(errMsg(e))}}
+function ocResolver(id){var o=S.ocor&&S.ocor[id];if(!o)return;
+  $('#layer').innerHTML='<div class="ovl" id="orov"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="orT" style="max-width:520px"><div class="mh"><div><h2 id="orT">Marcar como resolvida</h2><p>'+esc((o.num||'')+' · '+(o.tit||''))+'</p></div><button type="button" class="x" id="orx" aria-label="Fechar">'+IC.x+'</button></div><div class="mb"><label class="note" style="display:flex;flex-direction:column;gap:6px">Como foi resolvida? (opcional)<textarea id="orObs" rows="3" maxlength="1000" placeholder="Ex.: serviço executado pelo fornecedor X, NF 123"></textarea></label><div class="mfoot" style="margin-top:12px"><button type="button" class="btn ghost" id="orc">Cancelar</button><button type="button" class="btn red" id="ory">Confirmar resolução</button></div></div></div></div>';
+  var cl=function(){$('#layer').innerHTML=''};$('#orx').onclick=cl;$('#orc').onclick=cl;$('#orov').onclick=function(e){if(e.target.id==='orov')cl()};
+  $('#ory').onclick=function(){var obs=String($('#orObs').value||'').trim();cl();ocSet(id,{st:'RESOLVIDO',resEm:new Date().toISOString(),resN:myName(),resObs:obs},'Resolvida',obs)}}
+function ocVer(id){var o=S.ocor&&S.ocor[id];if(!o)return;var g=function(l,v){return '<div><div class="lbl">'+l+'</div><div>'+(v||'—')+'</div></div>'};
+  $('#layer').innerHTML='<div class="ovl" id="ovov"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="ovT" style="max-width:720px"><div class="mh"><div><h2 id="ovT">'+esc((o.num||'')+' · '+(o.tit||''))+'</h2><p>'+ocPill(o)+' '+ocPrio(o.pr)+'</p></div><button type="button" class="x" id="ovx" aria-label="Fechar">'+IC.x+'</button></div><div class="mb">'+
+    '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px">'+g('Base',esc(ocBase(o.b)))+g('Tipo',esc(ocTp(o.tp)))+g('Responsável',esc(o.resp))+g('Abertura',o.em?esc(new Date(o.em).toLocaleString('pt-BR'))+' · '+esc(o.porNome||''):'')+g('Prazo',o.prazo?dbr(o.prazo):'')+g('Valor estimado',o.val?brl(+o.val):'')+'</div>'+
+    (o.desc?'<div class="lbl">Descrição</div><p style="white-space:pre-wrap;margin:4px 0 14px">'+esc(o.desc)+'</p>':'')+
+    (o.st==='RESOLVIDO'?'<div class="lbl">Resolução</div><p style="margin:4px 0 14px">'+esc(new Date(o.resEm).toLocaleString('pt-BR'))+' · '+esc(o.resN||'')+(o.resObs?'<br>'+esc(o.resObs):'')+'</p>':'')+
+    '<div class="lbl">Histórico</div><ul style="margin:6px 0 0;padding-left:18px">'+(o.hist||[]).slice().reverse().map(function(x){return '<li>'+esc(new Date(x.t).toLocaleString('pt-BR'))+' · <b>'+esc(x.acao)+'</b> por '+esc(x.quem||'')+(x.det?' — '+esc(x.det):'')+'</li>'}).join('')+'</ul></div></div></div>';
+  var cl=function(){$('#layer').innerHTML=''};$('#ovx').onclick=cl;$('#ovov').onclick=function(e){if(e.target.id==='ovov')cl()}}
+var VFN={painel:vPainel,estoque:vEstoque,almox:vAlmox,cop:vCop,comerciais:vComerciais,frota:vFrota,telefonia:vTelefonia,importacoes:vImportacoes,ocorrencias:vOcor,auditoria:vAuditoria,usuarios:vUsuarios};
 function render(){
   if(S.failed){$('#view').innerHTML=emptyBox(esc(S.failed[0]),esc(S.failed[1]));drawHero();return}
   if(!S.ld.acc||!S.ld.imp){return}
   S.role=resolveRole();drawRole();
   if(!S.role){$('#tabs').hidden=true;drawSide();drawHero();$('#view').innerHTML=noAccess();bindNoAccess();return}
   if(S.dirty||!S.D)build();
-  if(S.view==='usuarios'&&!can('users'))S.view='painel';if(S.view==='importacoes'&&!(can('import')||can('importAlmox')))S.view='painel';
+  if(S.view==='usuarios'&&!can('users'))S.view='painel';if(S.view==='ocorrencias'&&!isMaster())S.view='painel';if(S.view==='importacoes'&&!(can('import')||can('importAlmox')))S.view='painel';
   drawTabs();drawSide();drawHero();S.exp={};
   var y=window.scrollY,h;
   try{h=(VFN[S.view]||vPainel)()}catch(e){try{console.error(e)}catch(x){}h=emptyBox('Não foi possível montar esta tela',esc((e&&e.message)||String(e)))}
@@ -1730,6 +1811,7 @@ function confirmBox(msg,fn){$('#layer').innerHTML='<div class="ovl" id="cov"><di
 function setTec(k){var t=S.D.tecs.filter(function(x){return x.k===k})[0];if(!t){var a=k.indexOf('N:')===0?{n:'',l:'',nk:k.slice(2)}:{n:'',l:k,nk:''};S.f.tec=a}else S.f.tec={n:t.n,l:t.l,nk:t.nk};S.ui.pg={};render()}
 document.addEventListener('click',function(e){
   var t=e.target.closest('button,[data-view]');if(!t)return;var d=t.dataset;
+  if(d.ocbase!=null){var Q=S.ui.oc||(S.ui.oc={});Q.b=Q.b===d.ocbase?'':d.ocbase;S.ui.pg.ocor=0;render();return}
   if(d.view){S.view=d.view;try{history.replaceState(null,'','#'+d.view)}catch(x){}render();window.scrollTo(0,0);return}
   if(d.sub){S.ui.sub[d.sub]=d.v;render();return}
   if(d.seg){S.ui[d.seg]=d.v;render();return}
@@ -1759,6 +1841,14 @@ async function act(a,d,t){
   if(a==='itNovo'){S.ui.it=null;render();return}
   if(a==='delMov'){confirmBox('Excluir este lançamento de estoque?',async function(){var m=S.mov[d.id];try{await S.db.doc('estmov/'+d.id).delete();audLog('Estoque · lançamento excluído',(m&&m.tipo)+' · '+((S.items[m&&m.item]||{}).desc||'')+' · '+(m&&m.qtd),m&&m.b);toast('Lançamento excluído','ok')}catch(e){toast(errMsg(e))}});return}
   if(a==='verFoto'){verFoto(d.id);return}
+  if(a==='ocNovo'){S.ui.ocf={b:'',tp:'MANUTENÇÃO',pr:'MÉDIA'};S.ui.ocEd=null;render();setTimeout(function(){var f=$('#fOc');if(f)f.scrollIntoView({behavior:'smooth',block:'start'})},30);return}
+  if(a==='ocCancel'){S.ui.ocf=null;S.ui.ocEd=null;render();return}
+  if(a==='ocEd'){var o=S.ocor&&S.ocor[d.id];if(!o)return;S.ui.ocEd=d.id;S.ui.ocf=Object.assign({},o);render();setTimeout(function(){var f=$('#fOc');if(f)f.scrollIntoView({behavior:'smooth',block:'start'})},30);return}
+  if(a==='ocRes'){ocResolver(d.id);return}
+  if(a==='ocReab'){var o2=S.ocor&&S.ocor[d.id];if(!o2)return;confirmBox('Reabrir a ocorrência '+(o2.num||'')+' como pendente?',function(){ocSet(d.id,{st:'PENDENTE',resEm:null,resN:null,resObs:null},'Reaberta')});return}
+  if(a==='ocDel'){var o3=S.ocor&&S.ocor[d.id];if(!o3)return;confirmBox('Excluir a ocorrência '+(o3.num||'')+' · '+(o3.tit||'')+'? Esta ação não pode ser desfeita.',async function(){try{await S.db.doc('ocor/'+d.id).delete();audLog('Ocorrências · excluída',(o3.num||'')+' · '+(o3.tit||''),o3.b==='GERAL'?'':o3.b);toast('Ocorrência excluída','ok')}catch(x){toast(errMsg(x))}});return}
+  if(a==='ocVer'){ocVer(d.id);return}
+  if(a==='ocLimpa'){S.ui.oc={st:'',b:'',tp:'',pr:'',s:''};S.ui.pg.ocor=0;render();return}
   if(a==='smAdd'){smSync();S.ui.smf.itens.push({item:'',desc:'',cat:'MATERIAL',tam:'',qtd:1,ck:'',mot:'',motx:''});render();return}
   if(a==='smRem'){smSync();S.ui.smf.itens.splice(+d.i,1);if(!S.ui.smf.itens.length)S.ui.smf.itens.push({item:'',desc:'',cat:'MATERIAL',tam:'',qtd:1,ck:'',mot:'',motx:''});render();return}
   if(a==='smVer'){smVer(d.id);return}
@@ -1782,6 +1872,7 @@ async function act(a,d,t){
   if(a==='uDel'){var us=(S.acc.users||[]).slice(),x=us[+d.id];confirmBox('Remover o acesso de '+(x&&x.nome)+'?',async function(){us.splice(+d.id,1);try{await put('acessos/lista',{users:us});audLog('Usuário removido',x.nome+' · '+(PERFIS[x.perfil]||x.perfil));toast('Usuário removido','ok')}catch(e){toast(errMsg(e))}});return}}
 document.addEventListener('change',function(e){var t=e.target;if(t&&t.name==='cat'&&t.form&&t.form.id==='fItem'&&!(S.ui.it&&S.ui.it.id)){var c=t.form.querySelector('[name=cod]');if(c)c.value=nextCod(t.value)}});
 document.addEventListener('submit',function(e){var f=e.target;if(!f.id||f.id==='codeForm')return;e.preventDefault();
+  if(f.id==='fOc'){saveOc(f);return}
   if(f.id==='fMov')saveMov(f);else if(f.id==='fItem')saveItem(f);else if(f.id==='fComb')saveComb(f);else if(f.id==='fColab')saveColab(f);else if(f.id==='fUser')saveUser(f);else if(f.id==='fTel')saveTel(f);else if(f.id==='fSm')saveSm(f)});
 async function saveUser(f){var v=formVals(f),us=((S.acc&&S.acc.users)||[]).slice(),e=S.ui.ucfg||{};
   var o={nome:txt(v.nome),email:txt(v.email).toLowerCase(),perfil:v.perfil,bases:v.bases||[],codigo:e.codigo||genCode()};if(e.id)o.id=e.id;else if(e.idx!=null&&us[e.idx]&&us[e.idx].id)o.id=us[e.idx].id;
@@ -1791,6 +1882,7 @@ async function saveUser(f){var v=formVals(f),us=((S.acc&&S.acc.users)||[]).slice
   try{await put('acessos/lista',{users:us});audLog(e.idx!=null?'Usuário alterado':'Usuário cadastrado',o.nome+' · '+PERFIS[o.perfil]+(o.bases.length?' · '+o.bases.join(', '):''));S.ui.ucfg=null;toast('Usuário salvo · código '+o.codigo,'ok')}catch(x){toast(errMsg(x))}}
 document.addEventListener('change',function(e){var t=e.target;
   if(t.id==='diaSel'){S.ui.dia=t.value||null;render();return}
+  if(t.dataset&&t.dataset.ocf){var Q=S.ui.oc||(S.ui.oc={});Q[t.dataset.ocf]=t.value;S.ui.pg.ocor=0;render();return}
   if(t.id==='solDiaSel'){S.ui.solDia=t.value||todayISO();S.ui.pg.solDia=0;render();return}
   if(t.id==='solDiaSt'){S.ui.solDiaSt=t.value;S.ui.pg.solDia=0;render();return}
   if(t.id==='cmSel'){S.ui.q.cm=t.value;S.ui.pg={};render();return}
@@ -1859,7 +1951,7 @@ async function init(){
   var lost=function(){fail('Conexão perdida','Recarregue a página para ver os dados atualizados.')};
   var coll=function(name,target,flag,dirty){S.db.collection(name).onSnapshot(function(snap){var o={};snap.docs.forEach(function(d){if(d.exists)o[d.id]=d.data()});S[target]=o;if(flag){S.ld[flag]=true;ready()}else if(S.ld.acc&&S.ld.imp)schedule(dirty)},flag?lost:function(){})};
   S.db.doc('acessos/lista').onSnapshot(function(d){S.acc=d.exists?d.data():{users:[]};S.ld.acc=true;ready()},lost);
-  coll('imp','imp','imp',true);coll('importacoes','impIdx',null,false);coll('estitens','items',null,false);coll('estmov','mov',null,true);coll('comb','comb',null,true);coll('frotacolab','fcol',null,true);coll('tel','tel',null,false);coll('solmat','sm',null,false);
+  coll('imp','imp','imp',true);coll('importacoes','impIdx',null,false);coll('estitens','items',null,false);coll('estmov','mov',null,true);coll('comb','comb',null,true);coll('frotacolab','fcol',null,true);coll('tel','tel',null,false);coll('solmat','sm',null,false);coll('ocor','ocor',null,false);
   var pesLoad=function(){if(!window.__pesTransf)return;window.__pesTransf().then(function(a){var o={};a.forEach(function(x){o[x.id]=x.data});var sig=JSON.stringify(o);if(sig===S._pesSig)return;S._pesSig=sig;S.pesT=o;if(S.ld.acc&&S.ld.imp)schedule(true)},function(){})};pesLoad();setInterval(pesLoad,60000);window.addEventListener('focus',pesLoad);coll('solicitacoes','reqs',null,false);
   S.db.doc('cfg/bases').onSnapshot(function(d){S.cfg=d.exists?d.data():{};if(S.ld.acc&&S.ld.imp)schedule(false)},function(){});
 }
