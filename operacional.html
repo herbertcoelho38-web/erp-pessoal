@@ -538,7 +538,7 @@ var S={db:null,user:null,dl:null,me:null,owner:false,canWrite:null,
 function newF(){var t=todayISO();return {de:t.slice(0,8)+'01',ate:t,bases:new Set(),tec:null,tq:''}}
 window.__opS=function(){return S};window.__opSeedRef=function(){return SEED};
 var VIEWS=[['painel','Painel'],['estoque','Estoque de materiais e uniformes'],['almox','Almoxarifado'],['cop','COP · Centro operacional'],['frota','Frota e combustível'],['telefonia','Telefonia'],['importacoes','Importações'],['ocorrencias','Ocorrências'],['auditoria','Auditoria'],['usuarios','Usuários']];
-var PERFIS={master:'Master',editor:'Editor',almox:'Responsável almoxarifado',gestor:'Gestor de base'};
+var PERFIS={master:'Master',editor:'Editor',almox:'Responsável almoxarifado',gestor:'Gestor de base',fiscal:'Fiscal Desc'};
 
 /* ================= perfis e permissões ================= */
 function resolveRole(){
@@ -817,7 +817,7 @@ function drawRole(){
   $('#btnImport').hidden=!(can('import')||can('importAlmox'));$('#btnBkp').hidden=!(can('import')||can('importAlmox')||can('users'));
   var lo=$('#codeOut');if(r&&r.viaCode&&!lo){var a=document.createElement('button');a.type='button';a.className='linkb';a.id='codeOut';a.textContent='Sair (esquecer o código neste navegador)';a.onclick=function(){lsSet('erpop_codigo','');S._memCode='';S.role=resolveRole();drawRole();render()};el.appendChild(a)}else if((!r||!r.viaCode)&&lo)lo.remove()}
 function drawTabs(){var t=$('#tabs');if(!S.role){t.hidden=true;return}t.hidden=false;
-  t.innerHTML=VIEWS.filter(function(v){return (v[0]!=='ocorrencias'||isMaster())&&(v[0]!=='usuarios'||can('users'))&&(v[0]!=='importacoes'||can('import')||can('importAlmox'))}).map(function(v){return '<button type="button" data-view="'+v[0]+'" class="'+(S.view===v[0]?'on':'')+'">'+v[1]+(v[0]==='ocorrencias'&&ocPend()?' <span class="tabn">'+ocPend()+'</span>':'')+'</button>'}).join('')}
+  t.innerHTML=VIEWS.filter(function(v){if(S.role&&S.role.perfil==='fiscal')return v[0]==='frota';return (v[0]!=='ocorrencias'||isMaster())&&(v[0]!=='usuarios'||can('users'))&&(v[0]!=='importacoes'||can('import')||can('importAlmox'))}).map(function(v){return '<button type="button" data-view="'+v[0]+'" class="'+(S.view===v[0]?'on':'')+'">'+v[1]+(v[0]==='ocorrencias'&&ocPend()?' <span class="tabn">'+ocPend()+'</span>':'')+'</button>'}).join('')}
 function drawSide(){
   if(!S.D||!S.role){$$('.sec.fx').forEach(function(s){s.hidden=true});return}
   $$('.sec.fx').forEach(function(s){s.hidden=false});
@@ -1342,7 +1342,7 @@ function vUsuarios(){
   var h='<div class="perm"><div><b>Master</b>Tudo, inclusive usuários e desfazer importações.</div><div><b>Editor</b>Importa COP, combustível e placas; aprova combustível; lança estoque.</div><div><b>Responsável almoxarifado</b>Importa as planilhas do almoxarifado e lança estoque.</div><div><b>Gestor de base</b>Vê só a(s) sua(s) base(s), solicita combustível e mantém os colaboradores da base.</div></div>';
   h+='<form id="fUser" class="card hl" autocomplete="off"><header><div><h2>'+(e.idx!=null?'Editar usuário':'Novo usuário')+'</h2><p>O usuário entra pelo e-mail da conta Claude ou pelo código de acesso gerado aqui. Todos precisam ter o ERP compartilhado com permissão de colaborador para gravar.</p></div></header><div class="form f3">'+
     '<label>Nome<input type="text" name="nome" value="'+esc(e.nome||'')+'" required></label><label>E-mail<input type="email" name="email" value="'+esc(e.email||'')+'"></label><label>Perfil<select name="perfil">'+Object.keys(PERFIS).map(function(p){return '<option value="'+p+'"'+(e.perfil===p?' selected':'')+'>'+PERFIS[p]+'</option>'}).join('')+'</select></label>'+
-    '<div class="full"><span class="lbl">Bases (gestor de base e almoxarifado; vazio = todas)</span><div class="bgrid" style="margin-top:6px">'+S.D.bases.map(function(b){return '<label><input type="checkbox" name="bases" value="'+esc(b)+'"'+((e.bases||[]).indexOf(b)>=0?' checked':'')+'>'+esc(title(b))+'</label>'}).join('')+'</div></div>'+'<label class="full" style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" name="itens"'+(e.itens?' checked':'')+'> Pode cadastrar itens no estoque (vale para o perfil Gestor de base)</label></div>'+
+    '<div class="full"><span class="lbl">Bases (gestor de base, Fiscal Desc e almoxarifado; vazio = todas)</span><div class="bgrid" style="margin-top:6px">'+S.D.bases.map(function(b){return '<label><input type="checkbox" name="bases" value="'+esc(b)+'"'+((e.bases||[]).indexOf(b)>=0?' checked':'')+'>'+esc(title(b))+'</label>'}).join('')+'</div></div>'+'<label class="full" style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" name="itens"'+(e.itens?' checked':'')+'> Pode cadastrar itens no estoque (vale para o perfil Gestor de base)</label></div>'+
     '<div class="mfoot" style="margin-top:12px">'+(e.idx!=null?'<button type="button" class="btn" data-act="uCancel">Cancelar</button>':'')+'<button type="submit" class="btn red">'+(e.idx!=null?'Salvar':'Cadastrar usuário')+'</button></div></form>';
   var reqs=Object.keys(S.reqs||{}).map(function(k){return S.reqs[k]}).filter(function(r){return r&&!users.some(function(u){return u.id===r.id})});
   if(reqs.length)h+=card('Pedidos de acesso','Aprove definindo perfil e bases.',table('reqs',[{k:'email',l:'E-mail'},{k:'em',l:'Pedido em',f:function(r){return new Date(r.em).toLocaleString('pt-BR')}},{k:'id',l:'',f:function(r){return '<button type="button" class="btn xs red" data-act="uReq" data-id="'+esc(r.id)+'">Cadastrar</button>'}}],reqs,{all:true}));
@@ -1442,7 +1442,7 @@ function render(){
   S.role=resolveRole();drawRole();
   if(!S.role){$('#tabs').hidden=true;drawSide();drawHero();$('#view').innerHTML=noAccess();bindNoAccess();return}
   if(S.dirty||!S.D)build();
-  if(S.view==='usuarios'&&!can('users'))S.view='painel';if(S.view==='ocorrencias'&&!isMaster())S.view='painel';if(S.view==='importacoes'&&!(can('import')||can('importAlmox')))S.view='painel';
+  if(S.view==='usuarios'&&!can('users'))S.view='painel';if(S.view==='ocorrencias'&&!isMaster())S.view='painel';if(S.role.perfil==='fiscal'&&S.view!=='frota'){S.view='frota';if(S.ui.sub)S.ui.sub.frota=S.ui.sub.frota||'solicitar'}if(S.view==='importacoes'&&!(can('import')||can('importAlmox')))S.view='painel';
   drawTabs();drawSide();drawHero();S.exp={};
   var y=window.scrollY,h;
   try{h=(VFN[S.view]||vPainel)()}catch(e){try{console.error(e)}catch(x){}h=emptyBox('Não foi possível montar esta tela',esc((e&&e.message)||String(e)))}
@@ -1876,7 +1876,7 @@ document.addEventListener('submit',function(e){var f=e.target;if(!f.id||f.id==='
   if(f.id==='fMov')saveMov(f);else if(f.id==='fItem')saveItem(f);else if(f.id==='fComb')saveComb(f);else if(f.id==='fColab')saveColab(f);else if(f.id==='fUser')saveUser(f);else if(f.id==='fTel')saveTel(f);else if(f.id==='fSm')saveSm(f)});
 async function saveUser(f){var v=formVals(f),us=((S.acc&&S.acc.users)||[]).slice(),e=S.ui.ucfg||{};
   var o={nome:txt(v.nome),email:txt(v.email).toLowerCase(),perfil:v.perfil,bases:v.bases||[],codigo:e.codigo||genCode()};if(e.id)o.id=e.id;else if(e.idx!=null&&us[e.idx]&&us[e.idx].id)o.id=us[e.idx].id;
-  if(o.perfil==='gestor'&&!o.bases.length){toast('Escolha ao menos uma base para o gestor.');return}
+  if((o.perfil==='gestor'||o.perfil==='fiscal')&&!o.bases.length){toast('Escolha ao menos uma base para o '+(o.perfil==='fiscal'?'Fiscal Desc':'gestor')+'.');return}
   var ci=f.querySelector('[name=itens]');if(o.perfil==='gestor'&&ci&&ci.checked)o.itens=true;['criadoEm','por'].forEach(function(k){if(e[k])o[k]=e[k]});o.atualizadoEm=new Date().toISOString();
   if(e.idx!=null)us[e.idx]=o;else us.push(o);
   try{await put('acessos/lista',{users:us});audLog(e.idx!=null?'Usuário alterado':'Usuário cadastrado',o.nome+' · '+PERFIS[o.perfil]+(o.bases.length?' · '+o.bases.join(', '):''));S.ui.ucfg=null;toast('Usuário salvo · código '+o.codigo,'ok')}catch(x){toast(errMsg(x))}}
