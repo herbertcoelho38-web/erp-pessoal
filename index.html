@@ -572,7 +572,7 @@ var ErpParser = (function () {
 #sbLogin input{padding:10px 12px;font-size:15px}
 #sbLogin .lk{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 </style>
-<script>window.__VER="20261215125810";</script>
+<script>window.__VER="20261215162429";</script>
 <script>
 /* ---- ERP de Pessoas · camada Supabase (login e banco) ---- */
 (function(){
@@ -736,7 +736,7 @@ var S={db:null,user:null,dl:null,me:null,owner:false,platAdmin:false,canWrite:nu
 function newF(){return {q:'',colab:null,meses:new Set(),bases:new Set(),sit:'',deps:new Set(),de:'',ate:''}}
 var VIEWS=[['painel','Painel'],['presenca','Presença'],['batidas','Batidas de ponto'],['colaboradores','Colaboradores'],['vagas','Vagas'],['sac','SAC'],['turnover','Turnover'],['banco-horas','Banco de horas'],['medidas','Medidas disciplinares'],['black-list','Black list'],['ferias','Férias'],['auditoria','Auditoria'],['usuarios','Usuários']];
 var PERFIS={master:'Master',editor:'Editor',gestor:'Gestor de base',fiscal:'Fiscal Desc'};
-var FISCAL_VIEWS=['presenca','colaboradores','banco-horas','medidas'];
+var FISCAL_VIEWS=['presenca','batidas','colaboradores','banco-horas','medidas'];
 
 /* ---------- perfis e permissões ---------- */
 function lsGet(k){try{return localStorage.getItem(k)||''}catch(e){return ''}}
@@ -1620,7 +1620,7 @@ function vUsuarios(){
   var users=(S.acc&&S.acc.users)||[],cfg=S.ui.ucfg||(S.ui.ucfg={idx:-1,perfil:'gestor',bases:[],nome:'',email:'',id:null,pick:''});
   var bases=S.D.bases,h=modCard()+colabCard();
   if(false)h+='<div class="notice red">Para salvar usuários você precisa ser Editor do ERP na plataforma (ou o proprietário).</div>';
-  h+='<section class="card"><header><div><h2>Perfis de acesso</h2></div></header><div class="perm"><div><b>Master</b>Acessa todas as bases e módulos, importa planilhas, abre meses de presença, edita os dados e a base dos colaboradores e cria ou altera usuários.</div><div><b>Editor</b>Acessa as bases escolhidas (ou todas), lança e corrige presença e status, edita os dados e a base dos colaboradores, importa planilhas, exporta e imprime. Não gerencia usuários.</div><div><b>Gestor de base</b>Vê e edita apenas os colaboradores das bases vinculadas: lança presença, ativa ou inativa, exporta e imprime o controle da base.</div><div><b>Fiscal Desc</b>Apenas nas bases vinculadas: aponta presença, consulta colaboradores, histórico disciplinar e banco de horas e, no Operacional, solicita combustível. Não importa dados nem solicita materiais.</div></div>'+
+  h+='<section class="card"><header><div><h2>Perfis de acesso</h2></div></header><div class="perm"><div><b>Master</b>Acessa todas as bases e módulos, importa planilhas, abre meses de presença, edita os dados e a base dos colaboradores e cria ou altera usuários.</div><div><b>Editor</b>Acessa as bases escolhidas (ou todas), lança e corrige presença e status, edita os dados e a base dos colaboradores, importa planilhas, exporta e imprime. Não gerencia usuários.</div><div><b>Gestor de base</b>Vê e edita apenas os colaboradores das bases vinculadas: lança presença, ativa ou inativa, exporta e imprime o controle da base.</div><div><b>Fiscal Desc</b>Apenas nas bases vinculadas: aponta presença, consulta batidas de ponto, colaboradores, histórico disciplinar e banco de horas e, no Operacional, solicita combustível. Não importa dados nem solicita materiais.</div></div>'+
     '<p class="note" style="margin-top:10px">Cada usuário recebe um <b>código de acesso</b>. Se o ERP não reconhecer a pessoa pelo e-mail (comum em contas Gmail fora da sua organização), envie o código: ela digita uma única vez na tela de acesso, naquele navegador.</p><p class="note" style="margin-top:6px">Na plataforma, compartilhe o ERP como <b>Editor</b> com Masters e Editores que importam planilhas, e como <b>colaborador</b> (pode interagir) com os gestores de base, para que possam salvar lançamentos.</p></section>';
   h+='<section class="card"><header><div><h2>'+(cfg.idx>=0?'Editar usuário':'Novo usuário')+'</h2><p>Encontre a pessoa pela busca ou informe o e-mail que ela usa no Claude.</p></div></header><form id="uform" class="form" autocomplete="off">'+
     '<label class="full">Pessoa<div class="search"><input type="text" id="upick" placeholder="Buscar por nome ou e-mail" value="'+esc(cfg.pick)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><div class="sugg" id="usugg" hidden></div></div></label>'+
