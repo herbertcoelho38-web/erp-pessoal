@@ -385,6 +385,7 @@ function opAllowed(em,users,cfg){em=(em||'').toLowerCase();if(em===OWNER)return 
 window.__opAllowed=opAllowed;
 window.__erpNext=async function(nome){var r=await sb.rpc('erp_next',{nome:nome});if(r.error)throw r.error;return r.data};
 window.__pesTransf=async function(){var q=sb.from('erp_docs').select('id,data').eq('col','base');if(q.like)q=q.like('id','o%');var r=await q;return ((r&&r.data)||[]).filter(function(x){return /^o[TC]_/.test(x.id)})};
+window.__pesRoster=async function(){var r=await sb.from('erp_docs').select('id').eq('col','base').like('id','pres_%');var ids=((r&&r.data)||[]).map(function(x){return x.id}).filter(function(id){return /^pres_\d{4}-\d{2}_/.test(id)});if(!ids.length)return [];var mes=ids.map(function(i){return i.slice(5,12)}).sort().pop();var q=await sb.from('erp_docs').select('id,data').eq('col','base').like('id','pres_'+mes+'_%');var out=[];((q&&q.data)||[]).forEach(function(d){((d.data&&d.data.rows)||[]).forEach(function(x){if(x&&x.n)out.push({m:x.m||'',n:x.n,b:x.b||''})})});return out};
 window.__modInfo=async function(){var s=(await sb.auth.getSession()).data.session;if(!s)return null;var em=(s.user.email||'').toLowerCase();
   var r=await sb.from('erp_docs').select('id,data').eq('col','acessos');var L={},M={};(r.data||[]).forEach(function(x){if(x.id==='lista')L=x.data;if(x.id==='modulos')M=x.data});return {email:em,users:L.users||[],cfg:M,op:opAllowed(em,L.users||[],M)}};
 async function boot(){
@@ -557,12 +558,14 @@ function can(a){var r=S.role;if(!r)return false;var p=r.perfil;
   if(a==='users'||a==='delImport')return p==='master';
   if(a==='import')return p==='master'||p==='editor';
   if(a==='importAlmox')return p==='master'||p==='almox';
-  if(a==='estoque')return p==='master'||p==='editor'||p==='almox';
+  if(a==='estoque')return p==='master'||p==='editor'||p==='almox'||!!(r.rec&&r.rec.estoque);
   if(a==='itens')return p==='master'||p==='editor'||p==='almox'||!!(r.rec&&r.rec.itens);
   if(a==='aprovar')return p==='master'||p==='editor';
   if(a==='frota')return p==='master'||p==='editor'||p==='gestor';
   if(a==='comb')return true;
   return true}
+function estAll(){var r=S.role;return !!r&&(r.bases==='*'||!!(r.rec&&r.rec.estoque))}
+function fBE(b){return estAll()?(!S.f.bases.size||S.f.bases.has(b)):fB(b)}
 function inScope(b){var r=S.role;return !!r&&(r.bases==='*'||r.bases.indexOf(b)>=0)}
 function myName(){return (S.role&&S.role.nome)||(S.me&&S.me.name)||'Usuário'}
 
@@ -1189,16 +1192,16 @@ function estoqueSaldo(){var it={};Object.keys(S.items).forEach(function(id){var 
     if(fP(m.data)){if(m.tipo==='SAIDA'&&fB(m.b))o.ps+=q;if(m.tipo==='ENTRADA')o.pe+=q}});
   return Object.keys(it).map(function(k){var o=it[k];o.saldo=o.ent+o.dev-o.sai+o.aj;return o}).sort(function(a,b){return (a.cod||'')<(b.cod||'')?-1:1})}
 function movList(){return Object.keys(S.mov).map(function(id){var m=Object.assign({id:id},S.mov[id]);var i=S.items[m.item]||{};m.cod=i.cod||'';m.desc=i.desc||'(item excluído)';m.cat=i.cat||'';m.tam=i.tam||'';return m}).filter(function(m){var central=m.tipo==='ENTRADA'||m.tipo==='AJUSTE';
-  if(central)return S.role.bases==='*'&&!S.f.bases.size&&fP(m.data);return fB(m.b)&&fP(m.data)&&fT(m.colab||'',m.mat||'')})}
+  if(central)return estAll()&&!S.f.bases.size&&fP(m.data);return fBE(m.b)&&fP(m.data)&&fT(m.colab||'',m.mat||'')})}
 function vEstoque(){
-  var ed=can('estoque'),tabs=[['saldo',S.role.bases==='*'?'Saldo em estoque':'Recebido pela base'],['movs','Movimentações e rastreabilidade']];if(ed)tabs.push(['lancar','Novo lançamento']);if(can('itens'))tabs.push(['itens','Cadastro de itens']);tabs.push(['sol','Solicitações de materiais'+(S.role.perfil==='master'&&smPend()?' ('+smPend()+')':'')]);
+  var ed=can('estoque'),tabs=[['saldo',estAll()?'Saldo em estoque':'Recebido pela base'],['movs','Movimentações e rastreabilidade']];if(ed)tabs.push(['lancar','Novo lançamento']);if(can('itens'))tabs.push(['itens','Cadastro de itens']);tabs.push(['sol','Solicitações de materiais'+(S.role.perfil==='master'&&smPend()?' ('+smPend()+')':'')]);
   if((!ed&&S.ui.sub.estoque==='lancar')||(!can('itens')&&S.ui.sub.estoque==='itens'))S.ui.sub.estoque='saldo';
   var h=subtabs('estoque',tabs),s=S.ui.sub.estoque;if(s==='sol')return h+vSolMat();var es=estoqueSaldo(),ml=movList();
   var pe=0,ps=0,pd=0;ml.forEach(function(m){if(m.tipo==='ENTRADA')pe+=+m.qtd;else if(m.tipo==='SAIDA')ps+=+m.qtd;else if(m.tipo==='DEVOLUCAO')pd+=+m.qtd});
   h+='<div class="kpis">'+kpi('Itens cadastrados',int(es.length),es.filter(function(i){return i.cat==='UNIFORME'}).length+' uniformes · '+es.filter(function(i){return i.cat!=='UNIFORME'}).length+' materiais',{lead:true})+kpi('Saldo total',int(es.reduce(function(t,i){return t+Math.max(0,i.saldo)},0)),'unidades disponíveis')+kpi('Entradas no período',int(pe),perTxt())+kpi('Saídas para bases',int(ps),'no período')+kpi('Devoluções',int(pd),'no período')+kpi('Abaixo do mínimo',int(es.filter(function(i){return i.min>0&&i.saldo<i.min}).length),'itens para repor')+'</div>';
   if(!es.length&&s!=='itens')h+='<div class="notice">Nenhum item cadastrado ainda.'+(ed?' Comece em <b>Cadastro de itens</b> e depois registre as entradas em <b>Novo lançamento</b>.':' O almoxarifado ainda não cadastrou itens.')+'</div>';
   if(s==='saldo'){
-    if(S.role.bases==='*'){
+    if(estAll()){
       h+=card('Saldo por item','Saldo = entradas + devoluções − saídas ± ajustes (todo o histórico). Colunas do período seguem o filtro de datas.',table('est_saldo',[{k:'cod',l:'Código'},{k:'desc',l:'Descrição'},{k:'cat',l:'Categoria'},{k:'tam',l:'Tamanho'},{k:'un',l:'Un.'},colInt('ent','Entradas'),colInt('sai','Saídas'),colInt('dev','Devoluções'),colInt('aj','Ajustes'),{k:'saldo',l:'Saldo',r:true,f:function(r){return '<b>'+int(r.saldo)+'</b>'}},colInt('min','Mínimo'),{k:'stt',l:'Situação',f:function(r){return r.min>0&&r.saldo<r.min?'<span class="st no">Repor</span>':r.saldo<=0?'<span class="st wa">Zerado</span>':'<span class="st ok">OK</span>'},x:function(r){return r.min>0&&r.saldo<r.min?'Repor':r.saldo<=0?'Zerado':'OK'}},colInt('pe','Entradas no período'),colInt('ps','Saídas no período')],es,{ps:40,title:'Saldo de estoque · materiais e uniformes'}),{id:'est_saldo'});
     }else{
       var rb={};ml.forEach(function(m){if(m.tipo!=='SAIDA'&&m.tipo!=='DEVOLUCAO')return;var k=m.item+'|'+m.b,o=rb[k]||(rb[k]={cod:m.cod,desc:m.desc,cat:m.cat,tam:m.tam,b:m.b,rec:0,dev:0});if(m.tipo==='SAIDA')o.rec+=+m.qtd;else o.dev+=+m.qtd});
@@ -1212,19 +1215,29 @@ function vEstoque(){
   return h}
 function baseOpts(sel,all){var bs=(S.D.bases||[]).filter(inScope);if(all)bs=S.D.bases;return bs.map(function(b){return '<option value="'+esc(b)+'"'+(b===sel?' selected':'')+'>'+esc(title(b))+'</option>'}).join('')}
 function formMov(es){var v=S.ui.mv||(S.ui.mv={tipo:'SAIDA',data:todayISO()});
-  var colab=S.D.colab.filter(function(c){return !c.del&&c.b===v.b}).sort(function(a,b){return a.n<b.n?-1:1});
+  var colab=estColabs(v.b);
   var h='<form id="fMov" class="card hl" autocomplete="off"><header><div><h2>Novo lançamento de estoque</h2><p>Saída exige base de destino; o saldo não pode ficar negativo.</p></div></header><div class="form f4">'+
     '<label>Tipo<select name="tipo">'+Object.keys(MOV_T).map(function(k){return '<option value="'+k+'"'+(v.tipo===k?' selected':'')+'>'+MOV_T[k][0]+'</option>'}).join('')+'</select></label>'+
     '<label class="full" style="grid-column:span 2">Item<select name="item" required><option value="">Selecione</option>'+es.filter(function(i){return i.ativo!==false}).map(function(i){return '<option value="'+esc(i.id)+'"'+(v.item===i.id?' selected':'')+'>'+esc((i.cod?i.cod+' · ':'')+i.desc+(i.tam?' · '+i.tam:''))+' (saldo '+int(i.saldo)+')</option>'}).join('')+'</select></label>'+
     '<label>Quantidade<input type="number" name="qtd" min="'+(v.tipo==='AJUSTE'?'-99999':'1')+'" step="1" value="'+esc(v.qtd||'')+'" required></label>'+
     '<label>Data<input type="date" name="data" value="'+esc(v.data||todayISO())+'" required></label>'+
     '<label>Base '+(v.tipo==='SAIDA'?'de destino':v.tipo==='DEVOLUCAO'?'de origem':'(opcional)')+'<select name="b" data-act="movBase"><option value="">'+(v.tipo==='ENTRADA'||v.tipo==='AJUSTE'?'Almoxarifado':'Selecione')+'</option>'+baseOpts(v.b,true)+'</select></label>'+
-    '<label>Colaborador<input type="text" name="colab" list="dlColab" value="'+esc(v.colab||'')+'" placeholder="Quem recebeu ou devolveu"><datalist id="dlColab">'+colab.map(function(c){return '<option value="'+esc(c.n)+'">'+esc(c.m||'')+'</option>'}).join('')+'</datalist></label>'+
+    '<label>Colaborador'+(v.b?' <span class="note">('+colab.length+' na base)</span>':'')+'<input type="text" name="colab" list="dlColab" value="'+esc(v.colab||'')+'" placeholder="'+(v.b?'Digite o nome ou a matrícula':'Escolha a base primeiro')+'"><datalist id="dlColab">'+colab.map(function(c){return '<option value="'+esc(c.n)+'">'+esc((c.m?'Mat. '+c.m+' · ':'')+c.o)+'</option>'}).join('')+'</datalist><button type="button" class="linkb" style="margin-top:4px;font-size:12px" data-act="mvNC">+ Cadastrar colaborador novo</button></label>'+
     '<label>Documento (NF / requisição)<input type="text" name="doc" value="'+esc(v.doc||'')+'"></label>'+
     '<label>Responsável pela entrega<input type="text" name="resp" value="'+esc(v.resp||myName())+'"></label>'+
     '<label class="full">Observação<input type="text" name="obs" value="'+esc(v.obs||'')+'"></label></div>'+
+    (S.ui.mvNC?'<div class="notice" style="margin-top:12px"><b>Cadastro manual de colaborador novo</b><p class="note" style="margin:4px 0 10px">Para quem ainda não está na relação da base. Fica disponível nos próximos lançamentos da base escolhida.</p><div class="form f4">'+
+      '<label style="grid-column:span 2">Nome completo<input type="text" id="mncN" maxlength="100" placeholder="Nome completo"></label><label>Matrícula (se houver)<input type="text" id="mncM" maxlength="12" inputmode="numeric"></label><label>Função<input type="text" id="mncF" maxlength="60" placeholder="Ex.: Instalador"></label>'+
+      '</div><div class="mfoot" style="margin-top:10px"><button type="button" class="btn ghost" data-act="mvNCx">Cancelar</button><button type="button" class="btn" data-act="mvNCs">Salvar colaborador</button></div></div>':'')+
     '<div class="mfoot" style="margin-top:12px"><button type="submit" class="btn red">Registrar lançamento</button></div></form>';
+  var nl=Object.keys(S.estc||{}).map(function(id){return Object.assign({id:id},S.estc[id])}).filter(function(c){return c&&c.n&&(estAll()||inScope(c.b))});
+  if(nl.length)h+=card('Colaboradores cadastrados manualmente','Cadastros feitos no estoque para colaboradores novos que ainda não constam na relação da base.',table('est_ncol',[{k:'b',l:'Base',f:function(r){return esc(title(r.b))},x:function(r){return title(r.b)}},{k:'n',l:'Nome'},{k:'m',l:'Matrícula'},{k:'fu',l:'Função'},{k:'porNome',l:'Cadastrado por'},{k:'em',l:'Em',f:function(r){return r.em?dbr(r.em.slice(0,10)):''},x:function(r){return r.em?dbr(r.em.slice(0,10)):''}},{k:'ac',l:'',f:function(r){return can('import')||S.role.perfil==='almox'?'<button type="button" class="btn xs ghost" data-act="mvNCd" data-id="'+esc(r.id)+'">Excluir</button>':''},x:function(){return ''}}],nl,{sort:{k:'em',d:-1},ps:20,title:'Colaboradores cadastrados manualmente no estoque'}),{id:'est_ncol'});
   return h}
+function estColabs(b){if(!b)return [];var M={},add=function(n,m,o){n=String(n||'').replace(/\s+/g,' ').trim().toUpperCase();if(!n)return;var k=nk(n);if(M[k]){if(!M[k].m&&m)M[k].m=m;return}M[k]={n:n,m:m||'',o:o}};
+  (S.D.colab||[]).forEach(function(c){if(!c.del&&c.b===b&&c.s!=='INATIVO')add(c.n,c.m,'Frota')});
+  (S.pesR||[]).forEach(function(c){if(pesB(c.b)===b)add(c.n,c.m,'Pessoas')});
+  Object.keys(S.estc||{}).forEach(function(id){var c=S.estc[id];if(c&&c.b===b)add(c.n,c.m,'Cadastro manual')});
+  return Object.keys(M).map(function(k){return M[k]}).sort(function(a,b){return a.n<b.n?-1:1})}
 function nextCod(cat){var p=cat==='UNIFORME'?'UNI':'MAT',mx=0;Object.keys(S.items||{}).forEach(function(k){var c=String(S.items[k].cod||''),m=c.match(new RegExp('^'+p+'-(\\d+)$'));if(m&&+m[1]>mx)mx=+m[1]});return p+'-'+String(mx+1).padStart(4,'0')}
 function formItens(es){var e=S.ui.it||{};
   var h='<form id="fItem" class="card hl" autocomplete="off"><header><div><h2>'+(e.id?'Editar item':'Cadastrar item')+'</h2><p>Materiais e uniformes controlados pelo almoxarifado.</p></div>'+(e.id?'<div class="tools"><button type="button" class="btn sm" data-act="itNovo">Novo item</button></div>':'')+'</header><div class="form f4">'+
@@ -1342,7 +1355,7 @@ function vUsuarios(){
   var h='<div class="perm"><div><b>Master</b>Tudo, inclusive usuários e desfazer importações.</div><div><b>Editor</b>Importa COP, combustível e placas; aprova combustível; lança estoque.</div><div><b>Responsável almoxarifado</b>Importa as planilhas do almoxarifado e lança estoque.</div><div><b>Gestor de base</b>Vê só a(s) sua(s) base(s), solicita combustível e mantém os colaboradores da base.</div></div>';
   h+='<form id="fUser" class="card hl" autocomplete="off"><header><div><h2>'+(e.idx!=null?'Editar usuário':'Novo usuário')+'</h2><p>O usuário entra pelo e-mail da conta Claude ou pelo código de acesso gerado aqui. Todos precisam ter o ERP compartilhado com permissão de colaborador para gravar.</p></div></header><div class="form f3">'+
     '<label>Nome<input type="text" name="nome" value="'+esc(e.nome||'')+'" required></label><label>E-mail<input type="email" name="email" value="'+esc(e.email||'')+'"></label><label>Perfil<select name="perfil">'+Object.keys(PERFIS).map(function(p){return '<option value="'+p+'"'+(e.perfil===p?' selected':'')+'>'+PERFIS[p]+'</option>'}).join('')+'</select></label>'+
-    '<div class="full"><span class="lbl">Bases (gestor de base, Fiscal Desc e almoxarifado; vazio = todas)</span><div class="bgrid" style="margin-top:6px">'+S.D.bases.map(function(b){return '<label><input type="checkbox" name="bases" value="'+esc(b)+'"'+((e.bases||[]).indexOf(b)>=0?' checked':'')+'>'+esc(title(b))+'</label>'}).join('')+'</div></div>'+'<label class="full" style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" name="itens"'+(e.itens?' checked':'')+'> Pode cadastrar itens no estoque (vale para o perfil Gestor de base)</label></div>'+
+    '<div class="full"><span class="lbl">Bases (gestor de base, Fiscal Desc e almoxarifado; vazio = todas)</span><div class="bgrid" style="margin-top:6px">'+S.D.bases.map(function(b){return '<label><input type="checkbox" name="bases" value="'+esc(b)+'"'+((e.bases||[]).indexOf(b)>=0?' checked':'')+'>'+esc(title(b))+'</label>'}).join('')+'</div></div>'+'<label class="full" style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" name="itens"'+(e.itens?' checked':'')+'> Pode cadastrar itens no estoque (vale para o perfil Gestor de base)</label><label class="full" style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" name="estoque"'+(e.estoque?' checked':'')+'> Pode fazer lançamentos no estoque para colaboradores de todas as bases (vale para o perfil Gestor de base)</label></div>'+
     '<div class="mfoot" style="margin-top:12px">'+(e.idx!=null?'<button type="button" class="btn" data-act="uCancel">Cancelar</button>':'')+'<button type="submit" class="btn red">'+(e.idx!=null?'Salvar':'Cadastrar usuário')+'</button></div></form>';
   var reqs=Object.keys(S.reqs||{}).map(function(k){return S.reqs[k]}).filter(function(r){return r&&!users.some(function(u){return u.id===r.id})});
   if(reqs.length)h+=card('Pedidos de acesso','Aprove definindo perfil e bases.',table('reqs',[{k:'email',l:'E-mail'},{k:'em',l:'Pedido em',f:function(r){return new Date(r.em).toLocaleString('pt-BR')}},{k:'id',l:'',f:function(r){return '<button type="button" class="btn xs red" data-act="uReq" data-id="'+esc(r.id)+'">Cadastrar</button>'}}],reqs,{all:true}));
@@ -1467,7 +1480,7 @@ async function saveMov(f){var v=formVals(f),q=+v.qtd;if(!v.item){toast('Escolha 
   if((v.tipo==='SAIDA'||v.tipo==='DEVOLUCAO')&&!v.b){toast('Informe a base.');return}
   var it=estoqueSaldo().filter(function(i){return i.id===v.item})[0];if(v.tipo==='SAIDA'&&it&&q>it.saldo){toast('Saldo insuficiente: há '+int(it.saldo)+' em estoque.');return}
   if(v.tipo==='AJUSTE'&&it&&it.saldo+q<0){toast('O ajuste deixaria o saldo negativo.');return}
-  var doc={tipo:v.tipo,item:v.item,qtd:q,data:v.data,b:v.b||'',colab:txt(v.colab).toUpperCase(),doc:txt(v.doc),resp:txt(v.resp).toUpperCase(),obs:txt(v.obs),por:(S.me&&S.me.id)||'',porNome:myName(),em:new Date().toISOString()};
+  var cx=estColabs(v.b).filter(function(c){return nk(c.n)===nk(txt(v.colab))})[0];var doc={tipo:v.tipo,item:v.item,qtd:q,data:v.data,b:v.b||'',colab:txt(v.colab).toUpperCase(),mat:cx&&cx.m||'',doc:txt(v.doc),resp:txt(v.resp).toUpperCase(),obs:txt(v.obs),por:(S.me&&S.me.id)||'',porNome:myName(),em:new Date().toISOString()};
   try{await put('estmov/'+uid(),doc);audLog('Estoque · '+MOV_T[v.tipo][0],(it?it.desc:'')+' · '+q+(v.b?' · '+v.b:'')+(doc.colab?' · '+doc.colab:''),v.b);S.ui.mv={tipo:v.tipo,data:v.data,b:v.b};toast('Lançamento registrado','ok')}catch(e){toast(errMsg(e))}}
 async function saveItem(f){if(!can('itens')){toast('Sem permissão para cadastrar itens.');return}var v=formVals(f),e=S.ui.it||{},id=e.id||uid();if(!e.id)v.cod=nextCod(v.cat);else v.cod=e.cod||v.cod;
   var dup=Object.keys(S.items).some(function(k){return k!==id&&key(S.items[k].cod)===key(v.cod)&&key(S.items[k].tam)===key(v.tam)});if(dup){toast('Já existe um item com esse código e tamanho.');return}
@@ -1841,6 +1854,13 @@ async function act(a,d,t){
   if(a==='itNovo'){S.ui.it=null;render();return}
   if(a==='delMov'){confirmBox('Excluir este lançamento de estoque?',async function(){var m=S.mov[d.id];try{await S.db.doc('estmov/'+d.id).delete();audLog('Estoque · lançamento excluído',(m&&m.tipo)+' · '+((S.items[m&&m.item]||{}).desc||'')+' · '+(m&&m.qtd),m&&m.b);toast('Lançamento excluído','ok')}catch(e){toast(errMsg(e))}});return}
   if(a==='verFoto'){verFoto(d.id);return}
+  if(a==='mvNC'){var fm=$('#fMov');if(fm)S.ui.mv=formVals(fm);if(!S.ui.mv.b){toast('Escolha a base do colaborador primeiro.');return}S.ui.mvNC=true;render();setTimeout(function(){var e=$('#mncN');if(e)e.focus()},30);return}
+  if(a==='mvNCx'){S.ui.mvNC=false;render();return}
+  if(a==='mvNCs'){var fm2=$('#fMov'),vv=fm2?formVals(fm2):(S.ui.mv||{}),nn=String(($('#mncN')||{}).value||'').replace(/\s+/g,' ').trim().toUpperCase(),mm=mat(($('#mncM')||{}).value||''),ff=String(($('#mncF')||{}).value||'').trim().toUpperCase();
+    if(!vv.b){toast('Escolha a base.');return}if(nn.split(' ').length<2){toast('Informe o nome completo.');return}
+    if(estColabs(vv.b).some(function(c){return nk(c.n)===nk(nn)||(mm&&c.m===mm)})){toast('Esse colaborador já está na relação da base.');return}
+    (async function(){try{await put('estcolab/'+uid(),{n:nn,m:mm,fu:ff,b:vv.b,em:new Date().toISOString(),por:(S.me&&S.me.id)||'',porNome:myName()});audLog('Estoque · colaborador cadastrado manualmente',nn+(mm?' · '+mm:''),vv.b);vv.colab=nn;S.ui.mv=vv;S.ui.mvNC=false;toast('Colaborador cadastrado','ok');render()}catch(x){toast(errMsg(x))}})();return}
+  if(a==='mvNCd'){var nc=S.estc&&S.estc[d.id];if(!nc)return;confirmBox('Excluir o cadastro manual de '+nc.n+'? Os lançamentos já feitos não são alterados.',async function(){try{await S.db.doc('estcolab/'+d.id).delete();audLog('Estoque · cadastro manual excluído',nc.n,nc.b);toast('Cadastro excluído','ok')}catch(x){toast(errMsg(x))}});return}
   if(a==='ocNovo'){S.ui.ocf={b:'',tp:'MANUTENÇÃO',pr:'MÉDIA'};S.ui.ocEd=null;render();setTimeout(function(){var f=$('#fOc');if(f)f.scrollIntoView({behavior:'smooth',block:'start'})},30);return}
   if(a==='ocCancel'){S.ui.ocf=null;S.ui.ocEd=null;render();return}
   if(a==='ocEd'){var o=S.ocor&&S.ocor[d.id];if(!o)return;S.ui.ocEd=d.id;S.ui.ocf=Object.assign({},o);render();setTimeout(function(){var f=$('#fOc');if(f)f.scrollIntoView({behavior:'smooth',block:'start'})},30);return}
@@ -1877,7 +1897,7 @@ document.addEventListener('submit',function(e){var f=e.target;if(!f.id||f.id==='
 async function saveUser(f){var v=formVals(f),us=((S.acc&&S.acc.users)||[]).slice(),e=S.ui.ucfg||{};
   var o={nome:txt(v.nome),email:txt(v.email).toLowerCase(),perfil:v.perfil,bases:v.bases||[],codigo:e.codigo||genCode()};if(e.id)o.id=e.id;else if(e.idx!=null&&us[e.idx]&&us[e.idx].id)o.id=us[e.idx].id;
   if((o.perfil==='gestor'||o.perfil==='fiscal')&&!o.bases.length){toast('Escolha ao menos uma base para o '+(o.perfil==='fiscal'?'Fiscal Desc':'gestor')+'.');return}
-  var ci=f.querySelector('[name=itens]');if(o.perfil==='gestor'&&ci&&ci.checked)o.itens=true;['criadoEm','por'].forEach(function(k){if(e[k])o[k]=e[k]});o.atualizadoEm=new Date().toISOString();
+  var ci=f.querySelector('[name=itens]');if(o.perfil==='gestor'&&ci&&ci.checked)o.itens=true;var ce=f.querySelector('[name=estoque]');if(o.perfil==='gestor'&&ce&&ce.checked)o.estoque=true;['criadoEm','por'].forEach(function(k){if(e[k])o[k]=e[k]});o.atualizadoEm=new Date().toISOString();
   if(e.idx!=null)us[e.idx]=o;else us.push(o);
   try{await put('acessos/lista',{users:us});audLog(e.idx!=null?'Usuário alterado':'Usuário cadastrado',o.nome+' · '+PERFIS[o.perfil]+(o.bases.length?' · '+o.bases.join(', '):''));S.ui.ucfg=null;toast('Usuário salvo · código '+o.codigo,'ok')}catch(x){toast(errMsg(x))}}
 document.addEventListener('change',function(e){var t=e.target;
@@ -1951,7 +1971,7 @@ async function init(){
   var lost=function(){fail('Conexão perdida','Recarregue a página para ver os dados atualizados.')};
   var coll=function(name,target,flag,dirty){S.db.collection(name).onSnapshot(function(snap){var o={};snap.docs.forEach(function(d){if(d.exists)o[d.id]=d.data()});S[target]=o;if(flag){S.ld[flag]=true;ready()}else if(S.ld.acc&&S.ld.imp)schedule(dirty)},flag?lost:function(){})};
   S.db.doc('acessos/lista').onSnapshot(function(d){S.acc=d.exists?d.data():{users:[]};S.ld.acc=true;ready()},lost);
-  coll('imp','imp','imp',true);coll('importacoes','impIdx',null,false);coll('estitens','items',null,false);coll('estmov','mov',null,true);coll('comb','comb',null,true);coll('frotacolab','fcol',null,true);coll('tel','tel',null,false);coll('solmat','sm',null,false);coll('ocor','ocor',null,false);
+  coll('imp','imp','imp',true);coll('importacoes','impIdx',null,false);coll('estitens','items',null,false);coll('estmov','mov',null,true);coll('comb','comb',null,true);coll('frotacolab','fcol',null,true);coll('tel','tel',null,false);coll('solmat','sm',null,false);coll('ocor','ocor',null,false);coll('estcolab','estc',null,false);if(window.__pesRoster)window.__pesRoster().then(function(a){S.pesR=a;if(S.ld.acc&&S.ld.imp)schedule(false)},function(){});
   var pesLoad=function(){if(!window.__pesTransf)return;window.__pesTransf().then(function(a){var o={};a.forEach(function(x){o[x.id]=x.data});var sig=JSON.stringify(o);if(sig===S._pesSig)return;S._pesSig=sig;S.pesT=o;if(S.ld.acc&&S.ld.imp)schedule(true)},function(){})};pesLoad();setInterval(pesLoad,60000);window.addEventListener('focus',pesLoad);coll('solicitacoes','reqs',null,false);
   S.db.doc('cfg/bases').onSnapshot(function(d){S.cfg=d.exists?d.data():{};if(S.ld.acc&&S.ld.imp)schedule(false)},function(){});
 }
