@@ -422,7 +422,17 @@ function block(t,p,extra){var d=document.getElementById('view');if(d)d.innerHTML
 async function waitSB(){for(var i=0;i<600&&!window.claude;i++)await new Promise(function(r){setTimeout(r,100)});return !!window.claude}
 window.__opGate=async function(){if(!await waitSB())return false;var mi=await window.__modInfo();window.__mi=mi;drawBar();if(!mi)return false;
   if(!mi.op){block('Módulo Operacional não liberado','O acesso ao módulo Operacional ainda não foi liberado para o seu usuário. Fale com o Master do ERP.','<p><a class="btn red" href="/">Voltar para Gestão de Pessoas</a></p>');return false}return true};
-window.__opSeed=async function(){var sb=window.__SB,all=[],from=0;for(;;){var r=await sb.from('erp_docs').select('id,data').eq('col','op_seed').range(from,from+49);if(r.error)throw r.error;all=all.concat(r.data);if(r.data.length<50)break;from+=50}
+/* base histórica: lê parte por parte (com novas tentativas) e guarda no navegador; nas próximas aberturas só baixa o que mudou */
+function __idb(){return new Promise(function(ok){try{var q=indexedDB.open('erp_danlex',1);q.onupgradeneeded=function(){q.result.createObjectStore('seed')};q.onsuccess=function(){ok(q.result)};q.onerror=function(){ok(null)}}catch(e){ok(null)}})}
+function __idbGet(db,k){return new Promise(function(ok){if(!db)return ok(null);try{var q=db.transaction('seed').objectStore('seed').get(k);q.onsuccess=function(){ok(q.result||null)};q.onerror=function(){ok(null)}}catch(e){ok(null)}})}
+function __idbPut(db,k,v){return new Promise(function(ok){if(!db)return ok();try{var t=db.transaction('seed','readwrite');t.objectStore('seed').put(v,k);t.oncomplete=function(){ok()};t.onerror=function(){ok()}}catch(e){ok()}})}
+async function __seedPart(sb,id){var err;for(var a=0;a<4;a++){var r=await sb.from('erp_docs').select('id,data').eq('col','op_seed').eq('id',id).maybeSingle();if(!r.error)return r.data;err=r.error;await new Promise(function(z){setTimeout(z,1500*(a+1))})}throw err}
+window.__opSeed=async function(){var sb=window.__SB,all=[];
+  var L=await sb.from('erp_docs').select('id,updated_at').eq('col','op_seed');if(L.error)throw L.error;
+  var db=await __idb(),fila=L.data.slice(),falta=[];
+  for(var i=0;i<fila.length;i++){var c=await __idbGet(db,fila[i].id);if(c&&c.u===fila[i].updated_at&&c.d)all.push({id:fila[i].id,data:c.d});else falta.push(fila[i])}
+  var prox=0;async function trab(){while(prox<falta.length){var f=falta[prox++];var x=await __seedPart(sb,f.id);if(x){all.push(x);await __idbPut(db,f.id,{u:f.updated_at,d:x.data})}}}
+  await Promise.all([trab(),trab()]);
   var meta=all.filter(function(x){return x.id==='meta'})[0];if(!meta)return null;var parts=all.filter(function(x){return x.id!=='meta'}).sort(function(a,b){return a.data.i-b.data.i});
   if(parts.length!==meta.data.n)throw new Error('incompleta');return JSON.parse(parts.map(function(p){return p.data.s}).join(''))};
 window.__opSeedMissing=function(){var mi=window.__mi||{},u=(mi.users||[]).filter(function(x){return (x.email||'').toLowerCase()===mi.email})[0],isM=mi.email==='herbertcoelho38@gmail.com'||(u&&u.perfil==='master');
