@@ -572,7 +572,7 @@ var ErpParser = (function () {
 #sbLogin input{padding:10px 12px;font-size:15px}
 #sbLogin .lk{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 </style>
-<script>window.__VER="20261221074800";</script>
+<script>window.__VER="20261221094151";</script>
 <script>
 /* ---- ERP de Pessoas · camada Supabase (login e banco) ---- */
 (function(){
@@ -759,6 +759,51 @@ function can(a){var r=S.role;if(!r)return false;
   return true}
 function inScope(b){var r=S.role;return !!r&&(r.bases==='*'||r.bases.indexOf(b)>=0)}
 function canEditRow(r){return can('edit')&&inScope(r.b)&&S.canWrite!==false}
+/* trava de horário do apontamento: gestor de base e Fiscal Desc lançam o dia até 10:30 (COP até 13:30), horário de Brasília */
+var PA_MOT=['Esqueci de apontar no horário','Colaborador chegou ou foi confirmado após o horário','Atestado ou falta comunicados depois','Correção de apontamento errado','Sistema ou internet indisponível','Outro motivo'];
+function spNow(){var t=new Date().toLocaleString('sv-SE',{timeZone:'America/Sao_Paulo'});return {d:t.slice(0,10),hm:t.slice(11,16)}}
+function bnorm(b){return String(b||'').toUpperCase().replace(/^BASE /,'').trim()}
+function presLim(b){return bnorm(b)==='COP'?'13:30':'10:30'}
+function presTrava(){var p=S.role&&S.role.perfil;return p==='gestor'||p==='fiscal'}
+function paList(){return Object.keys(S.paut||{}).map(function(id){return Object.assign({id:id},S.paut[id])}).filter(function(a){return a&&a.b}).sort(function(a,b){return (b.em||'')<(a.em||'')?-1:1})}
+function presAutOk(b,dia){var now=new Date().toISOString();return paList().some(function(a){return a.st==='APROVADA'&&bnorm(a.b)===bnorm(b)&&a.de<=dia&&a.ate>=dia&&(a.valAte||'')>now})}
+function presLock(b,dia){if(!presTrava()||!dia)return false;var n=spNow();if(dia>n.d)return false;if(dia===n.d&&n.hm<=presLim(b))return false;return !presAutOk(b,dia)}
+function canEditCell(r,dia){return canEditRow(r)&&!presLock(r.b,dia)}
+function paBadge(a){return a.st==='APROVADA'?((a.valAte||'')>new Date().toISOString()?'<span class="st ok">Aprovada</span>':'<span class="st">Aprovada · expirada</span>'):a.st==='RECUSADA'?'<span class="st no">Recusada</span>':'<span class="st wa">Aguardando o Master</span>'}
+function paPer(a){return a.de===a.ate?dbr(a.de):dbr(a.de)+' a '+dbr(a.ate)}
+function presAutCard(){var L=paList(),isM=S.role.perfil==='master',h='';
+  if(isM){var pend=L.filter(function(a){return a.st==='PENDENTE'}),dec=L.filter(function(a){return a.st!=='PENDENTE'}).slice(0,8);if(!pend.length&&!dec.length)return '';
+    h='<section class="card'+(pend.length?' hl':'')+'"><header><div><h2>Autorizações de apontamento fora do horário'+(pend.length?' <span class="st wa">'+pend.length+' pendente'+(pend.length>1?'s':'')+'</span>':'')+'</h2><p>Pedidos dos gestores de base para lançar presença depois de 10:30 (COP depois de 13:30). Ao aprovar, a base fica liberada para os dias pedidos pelo prazo escolhido.</p></div></header>';
+    h+=pend.map(function(a){return '<div class="notice" style="margin:8px 0;display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;align-items:flex-start"><div style="flex:1;min-width:260px"><b>'+esc(a.b)+'</b> · dias '+esc(paPer(a))+' · pedido por <b>'+esc(a.porNome||'')+'</b> em '+esc(new Date(a.em).toLocaleString('pt-BR'))+'<br><b>Motivo:</b> '+esc(a.mot||'')+(a.colabs?'<br><b>Colaboradores:</b> '+esc(a.colabs):'')+'<br><b>Justificativa:</b> '+esc(a.desc||'')+'</div><div style="display:flex;gap:6px"><button type="button" class="btn sm red" data-paap="'+esc(a.id)+'">Aprovar</button><button type="button" class="btn sm" data-parc="'+esc(a.id)+'">Recusar</button></div></div>'}).join('');
+    if(dec.length)h+='<details style="margin-top:8px"><summary class="note" style="cursor:pointer">Últimas decisões ('+dec.length+')</summary><div class="tbx"><table><thead><tr><th>Base</th><th>Dias</th><th>Gestor</th><th>Motivo</th><th>Situação</th><th>Decisão</th></tr></thead><tbody>'+dec.map(function(a){return '<tr><td>'+esc(a.b)+'</td><td>'+esc(paPer(a))+'</td><td>'+esc(a.porNome||'')+'</td><td>'+esc(a.mot||'')+'</td><td>'+paBadge(a)+'</td><td>'+esc((a.apN||'')+(a.apEm?' · '+new Date(a.apEm).toLocaleString('pt-BR'):''))+(a.obsAp?'<br><span class="note">'+esc(a.obsAp)+'</span>':'')+(a.st==='APROVADA'&&a.valAte?'<br><span class="note">válida até '+esc(new Date(a.valAte).toLocaleString('pt-BR'))+'</span>':'')+'</td></tr>'}).join('')+'</tbody></table></div></details>';
+    return h+'</section>'}
+  if(!presTrava())return '';
+  var n=spNow(),bs=S.role.bases==='*'?[]:S.role.bases,temCop=bs.some(function(b){return bnorm(b)==='COP'}),temOut=bs.some(function(b){return bnorm(b)!=='COP'});
+  var lims=(temOut?'até <b>10:30</b>':'')+(temOut&&temCop?' (COP até <b>13:30</b>)':temCop?'até <b>13:30</b>':'');
+  var aberto=bs.some(function(b){return n.hm<=presLim(b)});
+  var meus=L.filter(function(a){return a.por===(S.me&&S.me.id)}).slice(0,5);
+  h='<div class="notice'+(aberto?'':' red')+'" style="margin-bottom:12px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between"><div>'+(aberto?'🕘 O apontamento do dia está liberado '+lims+'. Agora são '+n.hm+'.':'🔒 O prazo de apontamento de hoje encerrou ('+lims.replace(/<\/?b>/g,'')+'). Para lançar ou corrigir presença de hoje ou de dias anteriores, peça autorização ao Master.')+'</div><button type="button" class="btn sm'+(aberto?'':' red')+'" data-plock="">Solicitar autorização</button></div>';
+  if(meus.length)h+='<section class="card"><header><div><h2>Meus pedidos de autorização</h2><p>Quando o Master aprova, os dias pedidos ficam liberados para lançamento durante o prazo da autorização.</p></div></header><div class="tbx"><table><thead><tr><th>Pedido em</th><th>Base</th><th>Dias</th><th>Motivo</th><th>Situação</th><th>Retorno do Master</th></tr></thead><tbody>'+meus.map(function(a){return '<tr><td>'+esc(new Date(a.em).toLocaleString('pt-BR'))+'</td><td>'+esc(a.b)+'</td><td>'+esc(paPer(a))+'</td><td>'+esc(a.mot||'')+'</td><td>'+paBadge(a)+'</td><td>'+esc(a.obsAp||'')+(a.st==='APROVADA'&&a.valAte?'<br><span class="note">liberado até '+esc(new Date(a.valAte).toLocaleString('pt-BR'))+'</span>':'')+'</td></tr>'}).join('')+'</tbody></table></div></section>';
+  return h}
+function paDlg(b,dia){var n=spNow(),bs=S.role.bases==='*'?S.D.bases:S.role.bases;if(!b||bs.indexOf(b)<0)b=bs[0]||'';dia=dia&&dia<=n.d?dia:n.d;
+  modal('Solicitar autorização de apontamento','Fora do horário','<p class="note" style="margin-top:0">Responda o questionário. O pedido vai para aprovação do Master e, se aprovado, os dias informados ficam liberados para lançamento.</p><div class="form">'+
+    '<label>Base<select id="paB">'+bs.map(function(x){return '<option'+(x===b?' selected':'')+'>'+esc(x)+'</option>'}).join('')+'</select></label>'+
+    '<label>Motivo<select id="paM"><option value="">Selecione</option>'+PA_MOT.map(function(m){return '<option>'+esc(m)+'</option>'}).join('')+'</select></label>'+
+    '<label>De<input type="date" id="paDe" value="'+esc(dia)+'" max="'+esc(n.d)+'"></label><label>Até<input type="date" id="paAte" value="'+esc(dia)+'" max="'+esc(n.d)+'"></label>'+
+    '<label class="full">Colaboradores afetados<input type="text" id="paC" maxlength="300" placeholder="Nomes ou matrículas (deixe vazio se for a base toda)"></label>'+
+    '<label class="full">Por que o apontamento não foi feito no horário? O que precisa ser lançado?<textarea id="paD" rows="4" maxlength="1000" placeholder="Descreva a causa e o que será lançado"></textarea></label></div>','Enviar pedido',async function(){
+    var v={b:$('#paB').value,mot:$('#paM').value,de:$('#paDe').value,ate:$('#paAte').value,colabs:$('#paC').value.replace(/\s+/g,' ').trim(),desc:$('#paD').value.trim()};
+    if(!v.b)throw uErr('Escolha a base.');if(!v.mot)throw uErr('Escolha o motivo.');if(!v.de||!v.ate)throw uErr('Informe os dias.');if(v.de>v.ate)throw uErr('A data inicial é maior que a final.');if(v.ate>spNow().d)throw uErr('Só é possível pedir dias até hoje.');
+    if(v.desc.length<15)throw uErr('Explique a causa com um pouco mais de detalhe (mínimo de 15 caracteres).');
+    var id='pa_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+    await S.db.doc('presaut/'+id).set(Object.assign(v,{st:'PENDENTE',em:new Date().toISOString(),por:(S.me&&S.me.id)||'',porNome:myName()}));toast('Pedido enviado ao Master','ok')})}
+function paDecide(id,ok){var a=S.paut&&S.paut[id];if(!a)return;
+  modal(ok?'Aprovar autorização':'Recusar autorização',a.b+' · '+paPer(a),'<p style="margin-top:0"><b>'+esc(a.porNome||'')+'</b> · '+esc(a.mot||'')+'<br><span class="note">'+esc(a.desc||'')+'</span></p><div class="form">'+
+    (ok?'<label>Liberar o lançamento por<select id="paV"><option value="4">4 horas</option><option value="12">12 horas</option><option value="24" selected>24 horas</option><option value="48">48 horas</option></select></label>':'')+
+    '<label class="full">'+(ok?'Observação (opcional)':'Motivo da recusa')+'<input type="text" id="paO" maxlength="300"></label></div>',ok?'Aprovar':'Recusar',async function(){
+    var obs=$('#paO').value.trim();if(!ok&&obs.length<3)throw uErr('Informe o motivo da recusa.');var now=new Date();
+    var d=Object.assign({},a,{st:ok?'APROVADA':'RECUSADA',apN:myName(),apEm:now.toISOString(),obsAp:obs});delete d.id;if(ok)d.valAte=new Date(now.getTime()+(+$('#paV').value)*3600e3).toISOString();
+    await S.db.doc('presaut/'+id).set(d);toast(ok?'Autorização aprovada':'Pedido recusado','ok')})}
 
 /* ---------- montagem dos dados ---------- */
 function tid(ck){return 'T_'+String(ck).replace(/[^A-Za-z0-9_-]/g,'_')}
@@ -1108,7 +1153,7 @@ function vPresenca(){
   var D=S.D;if(!D.months.length)return '<div class="empty"><h2>Nenhuma aba de presença</h2><p>Importe a planilha com as abas mensais de presença.</p></div>';
   var M=presModel();S._pm=M;S._prows=M.rows;S._pcols=M.cols;
   var edit=can('edit')&&S.canWrite!==false,t={};M.rows.forEach(function(r){addCnt(t,r.cnt)});var a=absOf(t);
-  var h='';
+  var h=presAutCard();
   if(false)h+='<div class="notice red">Seu acesso na plataforma é somente leitura, então os lançamentos não podem ser salvos. Peça ao proprietário do ERP para compartilhar com você com permissão de colaborador.</div>';
   var nx=addMonths(D.latest,1),mes=M.ms[M.ms.length-1],p=mes&&D.pres[mes];
   var ttl=M.per?'Controle de presença · '+perTxt():'Controle de presença · '+mfull(mes);
@@ -1131,8 +1176,8 @@ function gridMode(M,edit){
     return '<tr><td class="fx f1">'+esc(x.m||'—')+'</td><td class="fx f2" title="'+esc(x.n)+'"><button type="button" class="lnk" data-colab="'+esc(x.ck)+'">'+esc(title(x.n))+'</button></td><td style="padding:5px 8px;font-size:11.5px">'+(canColab(S.D.C[x.ck])?'<button type="button" class="st" data-bck="'+esc(x.ck)+'" data-bmes="'+esc(x.sr.mes)+'" title="Alterar a base deste colaborador">'+esc(x.b)+' ✎</button>':esc(x.b))+'</td>'+
       '<td style="padding:4px 8px">'+(ce?'<button type="button" class="st '+stCls(sr.s)+'" data-pop="st" data-i="'+i+'" title="Status em '+mfull(sr.mes)+'">'+esc(sr.s)+'</button>':'<span class="st '+stCls(sr.s)+'">'+esc(sr.s)+'</span>')+'</td>'+
       M.cols.map(function(col,k){var r=x.byMes[col.mes],nm=k>0&&M.cols[k-1].mes!==col.mes;if(!r)return '<td class="cd na'+(nm?' ms':'')+'" title="'+dbr(col.d)+': fora da aba de '+mfull(col.mes)+'"></td>';
-        var cd=r.c[col.j],e=r.ed[col.j],ok=canEditRow(r);
-        return '<td class="cd '+cls(cd)+(ok?' ed':'')+(e?' mod':'')+(nm?' ms':'')+'"'+(ok?' data-pop="cd" data-i="'+i+'" data-k="'+k+'" tabindex="0"':'')+' title="'+esc(dbr(col.d)+': '+(cd?(CODE[cd]?CODE[cd].l:cd):'sem lançamento')+(e?' · ajustado no ERP em '+new Date(e.t).toLocaleString('pt-BR'):''))+'">'+esc(short(cd))+'</td>'}).join('')+
+        var cd=r.c[col.j],e=r.ed[col.j],ok=canEditCell(r,col.d),lk=!ok&&canEditRow(r);
+        return '<td class="cd '+cls(cd)+(ok?' ed':'')+(e?' mod':'')+(nm?' ms':'')+'"'+(ok?' data-pop="cd" data-i="'+i+'" data-k="'+k+'" tabindex="0"':lk?' data-plock="'+esc(r.b)+'|'+col.d+'" style="cursor:not-allowed"':'')+' title="'+esc(dbr(col.d)+': '+(cd?(CODE[cd]?CODE[cd].l:cd):'sem lançamento')+(e?' · ajustado no ERP em '+new Date(e.t).toLocaleString('pt-BR'):'')+(lk?' · 🔒 prazo de apontamento encerrado: clique para pedir autorização':''))+'">'+esc(short(cd))+'</td>'}).join('')+
       '<td class="tot">'+((c['FALTA']||0)+(c['ABAND.']||0))+'</td><td class="tot">'+(c['ATEST.']||0)+'</td><td class="tot">'+pct(a.pct,0)+'</td></tr>'}).join('');
   return '<div class="tbx"><table class="pgrid"><thead><tr>'+hd+'</tr></thead><tbody>'+body+'</tbody></table></div>'}
 function stCls(s){return s==='ATIVO'?'ok':s==='INATIVO'||s==='DESLIGADO'?'no':s==='AFASTADO'||s==='FÉRIAS'?'wa':''}
@@ -1144,13 +1189,13 @@ function dayMode(M,edit){
   var rows=p.rows.filter(function(r){return passR(r)}).sort(function(a,b){return a.b.localeCompare(b.b)||a.n.localeCompare(b.n)});S._drows=rows;S._dmes=mes;
   var pend=rows.filter(function(r){return !r.c[j]}).length;
   var h='<div class="tools" style="margin-bottom:10px"><label class="note" style="display:flex;gap:8px;align-items:center">Dia <select id="pdia" style="width:auto">'+days.map(function(d){var w=toD(d).getDay();return '<option value="'+d+'"'+(d===S.ui.pdia?' selected':'')+'>'+dbr(d)+' · '+['domingo','segunda','terça','quarta','quinta','sexta','sábado'][w]+'</option>'}).join('')+'</select></label>'+
-    '<span class="note">'+int(pend)+' sem lançamento</span>'+(edit&&pend?'<button type="button" class="btn sm red" id="allOk">Marcar pendentes como Presente</button>':'')+'</div>';
+    '<span class="note">'+int(pend)+' sem lançamento</span>'+(edit&&pend&&rows.some(function(r){return !r.c[j]&&canEditCell(r,S.ui.pdia)})?'<button type="button" class="btn sm red" id="allOk">Marcar pendentes como Presente</button>':'')+'</div>';
   if(!rows.length)return h+'<div class="empty" style="padding:24px"><p>Nenhum colaborador nos filtros aplicados.</p></div>';
   var other=CODES.map(function(c){return c[0]}).filter(function(c){return QUICK.indexOf(c)<0});
   var stOpts=statusOptions();
   h+='<div class="dl">'+rows.map(function(r,i){var cd=r.c[j],ce=canEditRow(r);
     return '<div class="dlr '+(cd?'':'pend')+'"><div class="who"><strong><button type="button" class="lnk" data-colab="'+esc(r.ck)+'">'+esc(title(r.n))+'</button></strong><span>Mat. '+esc(r.m||'—')+' · '+(canColab(S.D.C[r.ck])?'<button type="button" class="st" data-bck="'+esc(r.ck)+'" data-bmes="'+esc(mes)+'" title="Alterar a base deste colaborador">'+esc(r.b)+' ✎</button>':esc(r.b))+' · lançamento: <b class="'+cls(cd)+'" style="padding:0 5px;border-radius:3px">'+esc(cd?(CODE[cd]?CODE[cd].l:cd):'pendente')+'</b></span></div>'+
-      (ce?'<div class="qb">'+QUICK.map(function(c){return '<button type="button" class="'+cls(c)+(cd===c?' on':'')+'" data-day="'+i+'" data-c="'+esc(c)+'" title="'+CODE[c].l+'">'+CODE[c].l+'</button>'}).join('')+
+      (ce&&presLock(r.b,S.ui.pdia)?'<div class="qb"><span class="note">🔒 Prazo de apontamento encerrado ('+presLim(r.b)+')</span><button type="button" class="btn sm" data-plock="'+esc(r.b)+'|'+esc(S.ui.pdia)+'">Solicitar autorização</button></div>':ce?'<div class="qb">'+QUICK.map(function(c){return '<button type="button" class="'+cls(c)+(cd===c?' on':'')+'" data-day="'+i+'" data-c="'+esc(c)+'" title="'+CODE[c].l+'">'+CODE[c].l+'</button>'}).join('')+
         '<select data-dsel="'+i+'" aria-label="Outros códigos"><option value="">Outros…</option>'+other.map(function(c){return '<option value="'+esc(c)+'"'+(cd===c?' selected':'')+'>'+CODE[c].l+'</option>'}).join('')+'<option value="__clr">Limpar lançamento</option></select>'+
         '<span class="stb"><button type="button" class="a '+(r.s==='ATIVO'?'on':'')+'" data-sti="'+i+'" data-v="ATIVO">Ativo</button><button type="button" class="i '+(r.s==='INATIVO'?'on':'')+'" data-sti="'+i+'" data-v="INATIVO">Inativo</button></span>'+
         '<select data-ssel="'+i+'" aria-label="Status"><option value="">Status: '+esc(r.s)+'</option>'+stOpts.map(function(s){return '<option value="'+esc(s)+'">'+esc(s)+'</option>'}).join('')+'</select></div>':'<span class="st '+stCls(r.s)+'">'+esc(r.s)+'</span>')+'</div>'}).join('')+'</div>';
@@ -1182,10 +1227,10 @@ function enqueue(id,fn){var p=(queue[id]||Promise.resolve()).then(fn,fn);queue[i
 function lancBase(mes,r){var id=lid(mes,r.k),cur=S.lanc[id];return {id:id,doc:cur?JSON.parse(JSON.stringify(cur)):{mes:mes,k:r.k,m:r.m||'',b:r.b,d:{}}}}
 function writeLanc(id,doc,prev){S.lanc[id]=doc;build();render();
   return enqueue(id,function(){return S.db.doc('lanc/'+id).set(doc)}).catch(function(err){if(prev)S.lanc[id]=prev;else delete S.lanc[id];build();render();
-    toast(err&&(err.code==='permission_denied'||err.code==='invalid_argument'||err.code==='not_granted')?'Sem permissão para salvar. Verifique seu acesso ao ERP.':'Não foi possível salvar. Tente novamente.');throw err})}
-function saveCode(mes,r,j,c){if(!canEditRow(r)||!S.db)return Promise.resolve();var x=lancBase(mes,r),prev=S.lanc[x.id],dia=S.D.pres[mes].dias[j];
+    toast(err&&/Prazo de apontamento/.test(err.message||'')?err.message:err&&(err.code==='permission_denied'||err.code==='invalid_argument'||err.code==='not_granted')?'Sem permissão para salvar. Verifique seu acesso ao ERP.':'Não foi possível salvar. Tente novamente.');throw err})}
+function saveCode(mes,r,j,c){if(!canEditRow(r)||!S.db)return Promise.resolve();if(presLock(r.b,S.D.pres[mes].dias[j])){toast('Prazo de apontamento encerrado ('+presLim(r.b)+'). Solicite autorização ao Master.');return Promise.resolve()}var x=lancBase(mes,r),prev=S.lanc[x.id],dia=S.D.pres[mes].dias[j];
   x.doc.d=x.doc.d||{};var now=new Date().toISOString(),ds=S.D.pres[mes].dias,was=x.doc.d[dia]&&x.doc.d[dia].c;x.doc.d[dia]={c:c,u:S.me&&S.me.id||'',n:myName(),t:now};x.doc.b=r.b;
-  if(c==='DESL.'){for(var jj=j+1;jj<ds.length;jj++){var e0=x.doc.d[ds[jj]];if(e0&&e0.c==='DESL.'&&!e0.auto)continue;x.doc.d[ds[jj]]={c:'DESL.',auto:dia,u:S.me&&S.me.id||'',n:myName(),t:now}}}
+  if(c==='DESL.'){for(var jj=j+1;jj<ds.length;jj++){var e0=x.doc.d[ds[jj]];if(e0&&e0.c==='DESL.'&&!e0.auto)continue;if(presLock(r.b,ds[jj]))continue;x.doc.d[ds[jj]]={c:'DESL.',auto:dia,u:S.me&&S.me.id||'',n:myName(),t:now}}}
   else if(was==='DESL.'){for(var j2=j+1;j2<ds.length;j2++){var e1=x.doc.d[ds[j2]];if(e1&&e1.auto===dia)delete x.doc.d[ds[j2]]}}
   return writeLanc(x.id,x.doc,prev)}
 function saveStatus(mes,r,v){if(!canEditRow(r)||!S.db)return;var x=lancBase(mes,r),prev=S.lanc[x.id];x.doc.st={v:v,u:S.me&&S.me.id||'',n:myName(),t:new Date().toISOString()};writeLanc(x.id,x.doc,prev).then(function(){toast(title(r.n)+': '+v,'ok')},function(){})}
@@ -1670,6 +1715,7 @@ function saveUsers(users){return S.db.doc('acessos/lista').set({users:users,atua
 
 /* ---------- eventos gerais da área principal ---------- */
 $('#view').addEventListener('click',function(e){
+  var tl=e.target.closest('td[data-plock]');if(tl){var pl0=tl.dataset.plock.split('|');paDlg(pl0[0],pl0[1]);return}
   var b=e.target.closest('button');if(!b||b.dataset.pop)return;
   if(b.dataset.colab){openColab(b.dataset.colab);return}
   if(b.classList.contains('hbr')&&b.dataset.f){tg(S.f[b.dataset.f],b.dataset.v);apply();return}
@@ -1679,6 +1725,9 @@ $('#view').addEventListener('click',function(e){
   if(b.dataset.day!=null){var r=S._drows[+b.dataset.day],mes=S._dmes;saveCode(mes,r,S.D.pres[mes].dias.indexOf(S.ui.pdia),b.dataset.c).catch(function(){});return}
   if(b.dataset.sti!=null){saveStatus(S._dmes,S._drows[+b.dataset.sti],b.dataset.v);return}
   if(b.id==='allOk'){allOk();return}
+  if(b.dataset.plock!=null){var pl=b.dataset.plock.split('|');paDlg(pl[0],pl[1]);return}
+  if(b.dataset.paap){paDecide(b.dataset.paap,true);return}
+  if(b.dataset.parc){paDecide(b.dataset.parc,false);return}
   if(b.id==='pclr'){setPer('','');return}
   if(b.closest('#pquick2')){var q=b.dataset.q,tt=todayISO(),mm=tt.slice(0,7),de,ate;
     if(q==='hoje'){de=tt;ate=tt}else if(q==='7'){var d7=toD(tt);d7.setDate(d7.getDate()-6);de=isoOf(d7);ate=tt}
@@ -2336,6 +2385,8 @@ async function init(){
   if(ferOn())S.db.collection('ferias').onSnapshot(function(snap){var r={};snap.docs.forEach(function(d){if(d.exists)r[d.id]=d.data()});S.fer=r;if(S.D&&S.role&&S.view==='ferias')render()},function(){});
   if(vagasOn())S.db.collection('vagas').onSnapshot(function(snap){var r={};snap.docs.forEach(function(d){if(d.exists)r[d.id]=d.data()});S.vcfg=r.config||null;S.vagas=r;if(S.D&&S.role&&S.view==='vagas')render()},function(){});
   if(vagasOn())S.db.collection('sac').onSnapshot(function(snap){var r={};snap.docs.forEach(function(d){if(d.exists)r[d.id]=d.data()});S.sacCfg=r.config||null;delete r.config;S.sac=r;drawSacBadge();if(S.D&&S.role&&S.view==='sac')render()},function(){});
+  S.db.collection('presaut').onSnapshot(function(snap){var r={};snap.docs.forEach(function(d){if(d.exists)r[d.id]=d.data()});S.paut=r;if(S.D&&S.role&&S.view==='presenca')render()},function(){});
+  setInterval(function(){if(!S.role||!S.D||S.view!=='presenca')return;var n=spNow(),k=n.d+'|'+(n.hm<='10:30')+'|'+(n.hm<='13:30');if(S._lkk&&S._lkk!==k&&!document.querySelector('.ovl')&&!$('#pop'))render();S._lkk=k},30000);
   S.db.doc('info/importacao').onSnapshot(function(d){S.info=d.exists?d.data():null;drawHero()},function(){});
 }
 var v0=location.hash.slice(1);if(v0)S.view=v0;
