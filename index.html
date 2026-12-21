@@ -572,7 +572,7 @@ var ErpParser = (function () {
 #sbLogin input{padding:10px 12px;font-size:15px}
 #sbLogin .lk{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 </style>
-<script>window.__VER="20261218110545";</script>
+<script>window.__VER="20261221074800";</script>
 <script>
 /* ---- ERP de Pessoas · camada Supabase (login e banco) ---- */
 (function(){
@@ -818,9 +818,10 @@ function buildCore(noOv){
   cad.forEach(function(c){cadByName[nk(c.n)]=c;if(c.m)cadByMat[c.m]=c});
   Object.keys(parts.pres).forEach(function(mes){var ps=parts.pres[mes].sort(function(x,y){return (x.parte||0)-(y.parte||0)});
     var dias=ps[0].dias||[];
-    var raw=cat(ps),have={};raw.forEach(function(r){var mm=r.m||((cadByName[nk(r.n)]||{}).m)||'';have[mm?'M'+mm:'N'+nk(r.n)]=1});
+    var raw=cat(ps).map(function(r0){if(!r0||!r0.m||!r0.n)return r0;var cm=cadByMat[r0.m],cn=cadByName[nk(r0.n)];
+      if(cm&&cn&&cn.m&&cn.m!==r0.m&&nk(cm.n)!==nk(r0.n))return Object.assign({},r0,{m:cn.m,fixM:r0.m});return r0}),have={},usedK={};raw.forEach(function(r){usedK[r.k]=1});raw.forEach(function(r){var mm=r.m||((cadByName[nk(r.n)]||{}).m)||'';have[mm?'M'+mm:'N'+nk(r.n)]=1});
     Object.keys(S.transf).forEach(function(id){var T=S.transf[id];if(!T||!T.b||!T.ck||have[T.ck]||mes<(T.de||''))return;var cc=T.m?cadByMat[T.m]:null;if(cc&&cc.dem&&cc.dem.slice(0,7)<mes)return;
-      have[T.ck]=1;raw.push({k:T.ck,m:T.m||'',n:(cc&&cc.n)||T.n||'',b:T.b,bo:T.b,s:'ATIVO',c:[],noErp:1})});
+      have[T.ck]=1;raw.push({k:usedK[T.ck]?T.ck+'_T':T.ck,m:T.m||'',n:(cc&&cc.n)||T.n||'',b:T.b,bo:T.b,s:'ATIVO',c:[],noErp:1})});
     pres[mes]={mes:mes,dias:dias,aba:ps[0].aba||'',criado:ps[0].criadoNoErp||false,rows:raw.map(function(r){
       var x={k:r.k,m:r.m,n:r.n,b:r.b,bo:r.bo,s:r.s||'ATIVO',c:[],ed:{},mes:mes};
       for(var i=0;i<dias.length;i++)x.c.push((r.c&&r.c[i])||'');
@@ -1183,7 +1184,10 @@ function writeLanc(id,doc,prev){S.lanc[id]=doc;build();render();
   return enqueue(id,function(){return S.db.doc('lanc/'+id).set(doc)}).catch(function(err){if(prev)S.lanc[id]=prev;else delete S.lanc[id];build();render();
     toast(err&&(err.code==='permission_denied'||err.code==='invalid_argument'||err.code==='not_granted')?'Sem permissão para salvar. Verifique seu acesso ao ERP.':'Não foi possível salvar. Tente novamente.');throw err})}
 function saveCode(mes,r,j,c){if(!canEditRow(r)||!S.db)return Promise.resolve();var x=lancBase(mes,r),prev=S.lanc[x.id],dia=S.D.pres[mes].dias[j];
-  x.doc.d=x.doc.d||{};x.doc.d[dia]={c:c,u:S.me&&S.me.id||'',n:myName(),t:new Date().toISOString()};x.doc.b=r.b;return writeLanc(x.id,x.doc,prev)}
+  x.doc.d=x.doc.d||{};var now=new Date().toISOString(),ds=S.D.pres[mes].dias,was=x.doc.d[dia]&&x.doc.d[dia].c;x.doc.d[dia]={c:c,u:S.me&&S.me.id||'',n:myName(),t:now};x.doc.b=r.b;
+  if(c==='DESL.'){for(var jj=j+1;jj<ds.length;jj++){var e0=x.doc.d[ds[jj]];if(e0&&e0.c==='DESL.'&&!e0.auto)continue;x.doc.d[ds[jj]]={c:'DESL.',auto:dia,u:S.me&&S.me.id||'',n:myName(),t:now}}}
+  else if(was==='DESL.'){for(var j2=j+1;j2<ds.length;j2++){var e1=x.doc.d[ds[j2]];if(e1&&e1.auto===dia)delete x.doc.d[ds[j2]]}}
+  return writeLanc(x.id,x.doc,prev)}
 function saveStatus(mes,r,v){if(!canEditRow(r)||!S.db)return;var x=lancBase(mes,r),prev=S.lanc[x.id];x.doc.st={v:v,u:S.me&&S.me.id||'',n:myName(),t:new Date().toISOString()};writeLanc(x.id,x.doc,prev).then(function(){toast(title(r.n)+': '+v,'ok')},function(){})}
 $('#view').addEventListener('change',function(e){var t=e.target;
   if(t.id==='pdDia'){var ds=allDays();if(ds.indexOf(t.value)>=0){S.ui.pdDia=t.value;S.ui.pdOpen=null;render()}else toast('Sem grade de presença para '+dbr(t.value)+'.');return}
