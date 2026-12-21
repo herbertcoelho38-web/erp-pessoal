@@ -128,7 +128,16 @@ var ASS={ADMINISTRATIVO:['BENEFÍCIOS','PREMIAÇÕES','FOLHA DE PAGAMENTO','PERI
 var SET={ADMINISTRATIVO:'Administrativo',RH:'RH',DP:'DP',OPERACIONAL:'Operacional'};
 var $=function(s){return document.querySelector(s)};
 if(!window.supabase){$('#vCarr').innerHTML='<p class="note" style="margin:0">Não foi possível carregar. Verifique a internet e recarregue a página.</p>';return}
-var sb=window.supabase.createClient(SB_URL,KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+var __rfP=null,__rfFail=0;
+function __sbFetch(url,opts){opts=opts||{};var u=String(url&&url.url||url);
+  return fetch(url,opts).then(function(res){
+    if(res.status!==401||/\/auth\/v1\//.test(u)||opts.__rt||!window.__SBC)return res;
+    /* token vencido (computador hibernado, aba em segundo plano ou relógio do computador errado): renova a sessão e repete a chamada uma vez */
+    if(!__rfP)__rfP=window.__SBC.auth.refreshSession().finally(function(){setTimeout(function(){__rfP=null},1500)});
+    return __rfP.then(function(r){var s=r&&r.data&&r.data.session;
+      if(!s){if(Date.now()-__rfFail>60000){__rfFail=Date.now();window.__SBC.auth.signOut().catch(function(){}).then(function(){location.reload()})}return res}
+      var h=new Headers(opts.headers||{});h.set('Authorization','Bearer '+s.access_token);return fetch(url,Object.assign({},opts,{headers:h,__rt:1}))},function(){return res})})}
+var sb=window.supabase.createClient(SB_URL,KEY,{auth:{persistSession:true,autoRefreshToken:true},global:{fetch:__sbFetch}});window.__SBC=sb;
 var lista=[],imgs={novo:null,resp:null};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function tt(s){s=String(s||'');if(s==='EPIS')return 'EPIs';return s.toLowerCase().replace(/(^|\s)(\S)/g,function(m,a,b){return a+b.toUpperCase()}).replace(/\b(De|Da|Do|Dos|Das)\b/g,function(x){return x.toLowerCase()})}

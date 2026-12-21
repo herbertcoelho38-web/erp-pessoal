@@ -572,14 +572,23 @@ var ErpParser = (function () {
 #sbLogin input{padding:10px 12px;font-size:15px}
 #sbLogin .lk{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 </style>
-<script>window.__VER="20261221094151";</script>
+<script>window.__VER="20261221094708";</script>
 <script>
 /* ---- ERP de Pessoas · camada Supabase (login e banco) ---- */
 (function(){
 "use strict";
 var SB_URL='https://nkqgbmsrtelittgkijib.supabase.co',SB_KEY='sb_publishable_7a1o4_T3E1F04f5eKPHMCA_4hlyvjP4',OWNER='herbertcoelho38@gmail.com';
 if(!window.supabase){document.addEventListener('DOMContentLoaded',function(){document.body.insertAdjacentHTML('beforeend','<div style="position:fixed;inset:0;display:grid;place-items:center;background:#0b0b0b;color:#fff;font:16px sans-serif;z-index:300">Não foi possível carregar. Verifique a internet e recarregue a página.</div>')});return}
-var sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+var __rfP=null,__rfFail=0;
+function __sbFetch(url,opts){opts=opts||{};var u=String(url&&url.url||url);
+  return fetch(url,opts).then(function(res){
+    if(res.status!==401||/\/auth\/v1\//.test(u)||opts.__rt||!window.__SBC)return res;
+    /* token vencido (computador hibernado, aba em segundo plano ou relógio do computador errado): renova a sessão e repete a chamada uma vez */
+    if(!__rfP)__rfP=window.__SBC.auth.refreshSession().finally(function(){setTimeout(function(){__rfP=null},1500)});
+    return __rfP.then(function(r){var s=r&&r.data&&r.data.session;
+      if(!s){if(Date.now()-__rfFail>60000){__rfFail=Date.now();window.__SBC.auth.signOut().catch(function(){}).then(function(){location.reload()})}return res}
+      var h=new Headers(opts.headers||{});h.set('Authorization','Bearer '+s.access_token);return fetch(url,Object.assign({},opts,{headers:h,__rt:1}))},function(){return res})})}
+var sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true},global:{fetch:__sbFetch}});window.__SBC=sb;
 window.__SB=sb;
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function loginUI(mode,msg,err){
